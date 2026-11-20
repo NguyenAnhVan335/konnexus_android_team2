@@ -42,7 +42,7 @@ gồm hai phần nằm trong cùng repository:
 | **Bài viết** | Bảng tin phân trang + kéo làm mới, Khám phá (trending theo 7/30/365 ngày), tạo/sửa/xoá mềm, quyền riêng tư `PUBLIC` / `FRIENDS` / `PRIVATE`, media upload qua Cloudinary, hashtag, chia sẻ bài |
 | **Tương tác** | 6 loại cảm xúc (`LIKE`, `LOVE`, `HAHA`, `WOW`, `SAD`, `ANGRY`), bình luận + trả lời dạng cây, cảm xúc cho bình luận |
 | **Bạn bè** | Tìm kiếm người dùng, gửi/nhận lời mời, chấp nhận/từ chối/huỷ, bỏ kết bạn, trạng thái quan hệ |
-| **Tin nhắn** | Chat 1-1 và chat nhóm, **realtime qua WebSocket**, trạng thái đang nhập (typing), đã đọc (read receipt), gửi ảnh/tệp, tạo nhóm |
+| **Tin nhắn** | Chat 1-1 và chat nhóm, **realtime qua WebSocket**, trạng thái đang nhập (typing), đã đọc (read receipt), gửi ảnh/tệp, tạo nhóm; badge số chưa đọc + thông báo tin mới trong app (poll 6 giây) |
 | **Chatbot "Charles"** | Trả lời tự động khi được tag `@charles` trong hội thoại (Groq — `openai/gpt-oss-120b`, đổi được qua `GROQ_MODEL`) |
 | **Thông báo** | Danh sách thông báo, badge số chưa đọc, đánh dấu đã đọc, xoá thông báo |
 | **Hồ sơ** | Trang cá nhân (mình/người khác), chỉnh sửa hồ sơ + avatar, lịch sử hoạt động, cài đặt giao diện |

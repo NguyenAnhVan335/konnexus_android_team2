@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:konnexus/models/chat_model.dart';
 import 'package:konnexus/models/interaction_model.dart';
 import 'package:konnexus/models/notification_model.dart';
 import 'package:konnexus/models/page_data.dart';
@@ -180,6 +181,124 @@ void main() {
       expect(legacy.isOnline, isTrue);
     });
   });
+
+  group('ChatThread.fromApi', () {
+    test('đọc đủ unread/online/tin cuối của chat 1-1', () {
+      final ChatThread thread = ChatThread.fromApi(<String, dynamic>{
+        'id': 'conv-1',
+        'conversation_type': 'DIRECT',
+        'title': 'minhanh',
+        'avatar_url': 'https://example.com/a.png',
+        'other_user_id': 'user-2',
+        'other_user_online': true,
+        'other_user_last_seen': '2026-11-20T09:00:00',
+        'last_message': 'Chào bạn',
+        'last_message_at': '2026-11-20T09:30:00',
+        'last_message_sender_id': 'user-2',
+        'unread_count': 3,
+        'member_count': 2,
+      });
+
+      expect(thread.id, 'conv-1');
+      expect(thread.participantId, 'user-2');
+      expect(thread.participantName, 'minhanh');
+      expect(thread.lastMessage, 'Chào bạn');
+      expect(thread.lastMessageAt, DateTime(2026, 11, 20, 9, 30));
+      expect(thread.unreadCount, 3);
+      expect(thread.hasUnread, isTrue);
+      expect(thread.isOnline, isTrue);
+      expect(thread.isGroup, isFalse);
+      expect(thread.lastSenderId, 'user-2');
+      expect(thread.lastSeen, DateTime(2026, 11, 20, 9));
+      expect(thread.memberCount, 2);
+    });
+
+    test('nhận diện nhóm và chịu được field thiếu', () {
+      final ChatThread thread = ChatThread.fromApi(<String, dynamic>{
+        'id': 'conv-2',
+        'conversation_type': 'GROUP',
+        'member_count': 5,
+      });
+
+      expect(thread.isGroup, isTrue);
+      expect(thread.participantId, isEmpty);
+      expect(thread.participantName, 'Nhóm trò chuyện');
+      expect(thread.unreadCount, 0);
+      expect(thread.hasUnread, isFalse);
+      expect(thread.memberCount, 5);
+    });
+
+    test('copyWith đổi số chưa đọc/tin cuối mà giữ nguyên thông tin khác', () {
+      final ChatThread thread = ChatThread.fromApi(<String, dynamic>{
+        'id': 'conv-3',
+        'conversation_type': 'DIRECT',
+        'title': 'quocbao',
+        'other_user_id': 'user-3',
+        'last_message': 'Cũ',
+        'last_message_at': '2026-11-20T09:00:00',
+        'unread_count': 2,
+      });
+      final ChatThread updated = thread.copyWith(
+        unreadCount: 0,
+        lastMessage: 'Mới',
+        lastMessageAt: DateTime(2026, 11, 20, 10),
+      );
+
+      expect(updated.unreadCount, 0);
+      expect(updated.hasUnread, isFalse);
+      expect(updated.lastMessage, 'Mới');
+      expect(updated.participantId, 'user-3');
+      expect(updated.participantName, 'quocbao');
+    });
+  });
+
+  group('ChatMessage.fromApi', () {
+    test('đọc tên/ảnh người gửi và đánh dấu tin của mình', () {
+      final ChatMessage mine = ChatMessage.fromApi(
+        <String, dynamic>{
+          'id': 'msg-1',
+          'conversation_id': 'conv-1',
+          'user_id': 'me',
+          'username': 'Minh Anh',
+          'avatar_url': 'https://example.com/a.png',
+          'content': 'Xin chào',
+          'attachment_url': null,
+          'created_at': '2026-11-20T09:30:00',
+        },
+        threadId: 'conv-1',
+        myUserId: 'me',
+      );
+
+      expect(mine.isMine, isTrue);
+      expect(mine.senderId, 'me');
+      expect(mine.senderName, 'Minh Anh');
+      expect(mine.senderAvatarUrl, 'https://example.com/a.png');
+      expect(mine.threadId, 'conv-1');
+      expect(mine.text, 'Xin chào');
+      expect(mine.attachmentUrl, isNull);
+      expect(mine.sentAt, DateTime(2026, 11, 20, 9, 30));
+    });
+
+    test('tin của người khác + fallback id khi thiếu id', () {
+      final ChatMessage other = ChatMessage.fromApi(
+        <String, dynamic>{
+          'conversation_id': 'conv-1',
+          'user_id': 'user-2',
+          'content': '',
+          'attachment_url': 'https://example.com/b.jpg',
+        },
+        threadId: 'conv-1',
+        myUserId: 'me',
+        fallbackId: 'ws-1',
+      );
+
+      expect(other.isMine, isFalse);
+      expect(other.id, 'ws-1');
+      expect(other.senderName, isNull);
+      expect(other.attachmentUrl, 'https://example.com/b.jpg');
+    });
+  });
+
 
   group('buildCommentTree', () {
     test('gắn trả lời vào đúng bình luận gốc theo parentId', () {

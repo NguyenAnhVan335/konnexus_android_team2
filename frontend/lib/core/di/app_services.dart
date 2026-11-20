@@ -13,6 +13,7 @@ import '../../services/interaction_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/post_service.dart';
 import '../../services/user_service.dart';
+import '../../state/messages_controller.dart';
 import '../../state/notifications_controller.dart';
 import '../../state/session_controller.dart';
 import '../../state/settings_controller.dart';
@@ -35,6 +36,7 @@ class AppServices {
     required this.adminService,
     required this.activityService,
     required this.notifications,
+    required this.messages,
     required this.settings,
     required this.usersDirectory,
     required this.preferencesStore,
@@ -58,6 +60,9 @@ class AppServices {
   /// Controller dùng chung cho màn Thông báo và badge trên chuông app bar.
   final NotificationsController notifications;
 
+  /// Controller dùng chung cho danh sách hội thoại, badge tin nhắn và ChatPage.
+  final MessagesController messages;
+
   final SettingsController settings;
   final UsersDirectory usersDirectory;
   final PreferencesStore preferencesStore;
@@ -73,6 +78,8 @@ class AppServices {
     final NotificationService notificationService = ApiNotificationService(api);
     final NotificationsController notifications =
         NotificationsController(notificationService);
+    final ChatService chatService = ApiChatService(api, session);
+    final MessagesController messages = MessagesController(chatService);
 
     session.attach(
       authService: authService,
@@ -80,6 +87,7 @@ class AppServices {
       onSessionCleared: () {
         usersDirectory.clear();
         notifications.clear();
+        messages.clear();
       },
     );
 
@@ -100,12 +108,13 @@ class AppServices {
       postService: PostService(api),
       friendshipService: FriendshipService(api),
       interactionService: InteractionService(api),
-      chatService: ApiChatService(api, session),
+      chatService: chatService,
       notificationService: notificationService,
       fileUploadService: FileUploadService(api),
       adminService: AdminService(api),
       activityService: ActivityService(api),
       notifications: notifications,
+      messages: messages,
       settings: settings,
       usersDirectory: usersDirectory,
       preferencesStore: store,
@@ -113,6 +122,7 @@ class AppServices {
   }
 
   void dispose() {
+    messages.dispose();
     apiClient.dispose();
     usersDirectory.dispose();
     notifications.dispose();

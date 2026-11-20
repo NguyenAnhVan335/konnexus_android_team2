@@ -21,6 +21,30 @@ String formatRelativeTime(DateTime? time) {
   return '${_two(time.day)}/${_two(time.month)}/${time.year}';
 }
 
+/// Trạng thái hoạt động hiển thị ở đầu màn hình chat 1-1.
+String formatOnlineStatus({required bool isOnline, DateTime? lastSeen}) {
+  if (isOnline) {
+    return 'Đang hoạt động';
+  }
+  if (lastSeen == null) {
+    return 'Ngoại tuyến';
+  }
+  final Duration diff = DateTime.now().difference(lastSeen);
+  if (diff.inSeconds < 60) {
+    return 'Vừa mới hoạt động';
+  }
+  return 'Hoạt động ${formatRelativeTime(lastSeen)}';
+}
+
+/// Nội dung tin nhắn rút gọn cho thông báo trong app và dòng xem trước.
+String formatMessagePreview(String? content, {int maxLength = 60}) {
+  final String text = (content ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (text.length <= maxLength) {
+    return text;
+  }
+  return '${text.substring(0, maxLength)}…';
+}
+
 String formatDateTime(DateTime? time) {
   if (time == null) {
     return '—';

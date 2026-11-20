@@ -42,21 +42,32 @@ Future<bool> showConfirmDialog(
 }
 
 /// Snackbar ngắn gọn, tự ẩn snackbar cũ.
+///
+/// [floating] dùng cho thông báo tin nhắn mới (nổi trên thanh điều hướng);
+/// [actionLabel] + [onAction] thêm nút hành động (ví dụ "Xem").
 void showAppSnackBar(
   BuildContext context,
   String message, {
   bool isError = false,
+  bool floating = false,
+  String? actionLabel,
+  VoidCallback? onAction,
 }) {
   final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) {
     return;
   }
+  final bool hasAction = actionLabel != null && onAction != null;
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(
     SnackBar(
       content: Text(message),
       backgroundColor: isError ? AppColors.danger : null,
-      duration: Duration(seconds: isError ? 4 : 2),
+      behavior: floating ? SnackBarBehavior.floating : null,
+      action: hasAction
+          ? SnackBarAction(label: actionLabel, onPressed: onAction)
+          : null,
+      duration: Duration(seconds: isError || hasAction ? 4 : 2),
     ),
   );
 }

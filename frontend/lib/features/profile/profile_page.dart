@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/di/app_scope.dart';
+import '../../models/chat_model.dart';
 import '../../models/friendship_model.dart';
 import '../../models/post_model.dart';
 import '../../models/user_model.dart';
@@ -56,14 +57,13 @@ class _ProfilePageState extends State<ProfilePage> {
       directory: services.usersDirectory,
       session: services.session,
     );
-    _messages = MessagesController(services.chatService);
+    _messages = services.messages;
     _controller!.load();
   }
 
   @override
   void dispose() {
     _controller?.dispose();
-    _messages?.dispose();
     super.dispose();
   }
 
@@ -169,16 +169,22 @@ class _ProfilePageState extends State<ProfilePage> {
     if (messages == null) {
       return;
     }
-    final thread = await messages.ensureDirect(
-      userId: user.id,
-      name: user.displayName,
-      avatarUrl: user.avatarUrl,
-    );
-    if (!mounted) {
-      return;
+    try {
+      final ChatThread thread = await messages.ensureDirect(
+        userId: user.id,
+        name: user.displayName,
+        avatarUrl: user.avatarUrl,
+      );
+      if (!mounted) {
+        return;
+      }
+      await Navigator.of(context)
+          .pushNamed(AppRoutes.chat, arguments: ChatArgs(thread: thread));
+    } on ApiException catch (error) {
+      if (mounted) {
+        showAppSnackBar(context, error.userMessage, isError: true);
+      }
     }
-    Navigator.of(context)
-        .pushNamed(AppRoutes.chat, arguments: ChatArgs(thread: thread));
   }
 
   Widget _relationshipButton(ProfileController controller) {

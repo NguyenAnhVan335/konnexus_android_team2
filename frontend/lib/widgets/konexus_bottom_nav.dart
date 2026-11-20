@@ -8,10 +8,14 @@ class KonexusBottomNav extends StatelessWidget {
     super.key,
     required this.currentIndex,
     required this.onSelected,
+    this.badges = const <int, int>{},
   });
 
   final int currentIndex;
   final ValueChanged<int> onSelected;
+
+  /// Số hiển thị trên từng mục, khoá là chỉ số tab (ví dụ `{2: 5}` = Tin nhắn).
+  final Map<int, int> badges;
 
   static const List<_NavItem> _items = <_NavItem>[
     _NavItem(label: 'Home', icon: Icons.home_outlined, activeIcon: Icons.home),
@@ -47,6 +51,7 @@ class KonexusBottomNav extends StatelessWidget {
                     child: _NavButton(
                       item: _items[index],
                       isActive: currentIndex == index,
+                      badgeCount: badges[index] ?? 0,
                     ),
                   ),
                 ),
@@ -59,10 +64,15 @@ class KonexusBottomNav extends StatelessWidget {
 }
 
 class _NavButton extends StatelessWidget {
-  const _NavButton({required this.item, required this.isActive});
+  const _NavButton({
+    required this.item,
+    required this.isActive,
+    required this.badgeCount,
+  });
 
   final _NavItem item;
   final bool isActive;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +80,18 @@ class _NavButton extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
-        Icon(isActive ? item.activeIcon : item.icon, size: 22, color: color),
+        Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Icon(isActive ? item.activeIcon : item.icon, size: 22, color: color),
+            if (badgeCount > 0)
+              Positioned(
+                right: -10,
+                top: -5,
+                child: CountBadge(value: badgeCount),
+              ),
+          ],
+        ),
         const SizedBox(height: 3),
         Text(
           item.label,

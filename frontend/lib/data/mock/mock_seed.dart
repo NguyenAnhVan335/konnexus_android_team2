@@ -30,10 +30,12 @@ class MockSeed {
       ),
       ChatThread(
         id: 'mock-thread-3',
-        participantId: 'mock-user-3',
+        participantId: '',
         participantName: 'Nhóm Mobile 07',
-        lastMessage: 'Bạn: Đã cập nhật giao diện trang chủ.',
+        lastMessage: 'Đã cập nhật giao diện trang chủ.',
         lastMessageAt: now.subtract(const Duration(days: 1)),
+        isGroup: true,
+        memberCount: 5,
       ),
     ];
   }

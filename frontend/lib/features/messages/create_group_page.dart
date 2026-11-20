@@ -39,7 +39,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     }
     _initialized = true;
     final services = AppScope.of(context);
-    _messages = MessagesController(services.chatService);
+    _messages = services.messages;
     services.usersDirectory.ensureLoaded();
   }
 
@@ -47,7 +47,6 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
   void dispose() {
     _nameController.dispose();
     _searchController.dispose();
-    _messages?.dispose();
     super.dispose();
   }
 

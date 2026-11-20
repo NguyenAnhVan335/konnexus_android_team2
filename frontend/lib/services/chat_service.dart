@@ -13,10 +13,15 @@ import 'chat_socket.dart';
 abstract class ChatService {
   Future<List<ChatThread>> fetchThreads();
 
-  Future<List<ChatMessage>> fetchMessages(String threadId);
+  /// Tải một trang tin nhắn; `page = 0` là trang mới nhất (backend trả 50 tin
+  /// mỗi trang, mới nhất trước — service tự đảo lại theo thứ tự thời gian).
+  Future<List<ChatMessage>> fetchMessages(String threadId, {int page = 0});
 
   Future<ChatMessage> sendMessage(
       {required String threadId, required String text});
+
+  /// Đánh dấu đã đọc toàn bộ hội thoại (POST `/api/conversations/{id}/read`).
+  Future<void> markRead(String threadId);
 
   /// Tạo (hoặc lấy) cuộc trò chuyện 1-1 với một người dùng khác.
   Future<ChatThread> ensureDirect(
@@ -49,42 +54,53 @@ class ApiChatService implements ChatService {
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
 
+  /// Số tin nhắn mỗi trang, khớp mặc định `size=50` của `MessageController`.
+  static const int _pageSize = 50;
+
   @override
   Future<List<ChatThread>> fetchThreads() async {
     final dynamic response = await _api.get('/api/conversations');
     final List<dynamic> list = asList(ApiClient.unwrap(response));
-    return list.whereType<Map>().map((dynamic item) {
-      final Map<String, dynamic> conv = asMap(item);
-      return ChatThread(
-        id: asString(conv['id']) ?? '',
-        participantId: asString(conv['id']) ?? '',
-        participantName: asString(conv['title']) ?? 'Cuộc trò chuyện',
-        lastMessage: '',
-        lastMessageAt: parseApiDate(conv['created_at']) ?? DateTime.now(),
-        avatarUrl: asString(conv['avatar_url']),
-      );
-    }).toList(growable: false);
+    return list
+        .whereType<Map>()
+        .map((dynamic item) => _threadFromJson(asMap(item)))
+        .toList(growable: false);
+  }
+
+  /// Dựng [ChatThread] từ `ConversationSummaryDTO` (dùng chung cho danh sách,
+  /// `ensureDirect` và `createGroup`). Logic đọc field nằm ở
+  /// [ChatThread.fromApi] để test được độc lập.
+  ChatThread _threadFromJson(Map<String, dynamic> conv) =>
+      ChatThread.fromApi(conv);
+
+  /// Dựng [ChatMessage] từ `MessageViewDTO` (REST và WebSocket dùng chung).
+  ChatMessage _messageFromJson(Map<String, dynamic> m, String threadId) {
+    return ChatMessage.fromApi(
+      m,
+      threadId: threadId,
+      myUserId: _session.userId,
+    );
   }
 
   @override
-  Future<List<ChatMessage>> fetchMessages(String threadId) async {
-    final dynamic response = await _api.get('/api/messages/$threadId');
+  Future<List<ChatMessage>> fetchMessages(String threadId, {int page = 0}) async {
+    final dynamic response = await _api.get(
+      '/api/messages/$threadId',
+      query: <String, String>{'page': '$page', 'size': '$_pageSize'},
+    );
     final List<dynamic> list = asList(ApiClient.unwrap(response));
-    final String myId = _session.userId ?? '';
-    final List<ChatMessage> messages =
-        list.whereType<Map>().map((dynamic item) {
-      final Map<String, dynamic> m = asMap(item);
-      return ChatMessage(
-        id: asString(m['id']) ?? '',
-        threadId: threadId,
-        text: asString(m['content']) ?? '',
-        sentAt: parseApiDate(m['created_at']) ?? DateTime.now(),
-        isMine: asString(m['user_id']) == myId,
-      );
-    }).toList(growable: false);
+    final List<ChatMessage> messages = list
+        .whereType<Map>()
+        .map((dynamic item) => _messageFromJson(asMap(item), threadId))
+        .toList(growable: false);
     messages
         .sort((ChatMessage a, ChatMessage b) => a.sentAt.compareTo(b.sentAt));
     return messages;
+  }
+
+  @override
+  Future<void> markRead(String threadId) async {
+    await _api.post('/api/conversations/$threadId/read');
   }
 
   @override
@@ -107,6 +123,9 @@ class ApiChatService implements ChatService {
           text: content,
           sentAt: DateTime.now(),
           isMine: true,
+          senderId: _session.userId,
+          senderName: _session.user?.displayName,
+          senderAvatarUrl: _session.avatarUrl.isEmpty ? null : _session.avatarUrl,
         );
       } catch (_) {
         // Socket vừa đóng: rơi xuống fallback REST bên dưới.
@@ -127,8 +146,12 @@ class ApiChatService implements ChatService {
       id: asString(m['id']) ?? 'local-${DateTime.now().microsecondsSinceEpoch}',
       threadId: threadId,
       text: content,
-      sentAt: DateTime.now(),
+      sentAt: parseApiDate(m['created_at']) ?? DateTime.now(),
       isMine: true,
+      senderId: asString(m['user_id']) ?? _session.userId,
+      senderName: asString(m['username']),
+      senderAvatarUrl: asString(m['avatar_url']),
+      attachmentUrl: asString(m['attachment_url']),
     );
   }
 
@@ -247,13 +270,11 @@ class ApiChatService implements ChatService {
     if (asString(json['type'])?.toUpperCase() != 'CHAT') {
       return;
     }
-    final String senderId = asString(json['user_id']) ?? '';
-    _emit(ChatMessage(
-      id: asString(json['id']) ?? 'ws-${DateTime.now().microsecondsSinceEpoch}',
+    _emit(ChatMessage.fromApi(
+      json,
       threadId: threadId,
-      text: asString(json['content']) ?? '',
-      sentAt: parseApiDate(json['created_at']) ?? DateTime.now(),
-      isMine: senderId.isNotEmpty && senderId == _session.userId,
+      myUserId: _session.userId,
+      fallbackId: 'ws-${DateTime.now().microsecondsSinceEpoch}',
     ));
   }
 
@@ -262,15 +283,27 @@ class ApiChatService implements ChatService {
       {required String userId, required String name, String? avatarUrl}) async {
     final dynamic response =
         await _api.post('/api/conversations/direct/$userId');
-    final Map<String, dynamic> conv = asMap(ApiClient.unwrap(response));
-    return ChatThread(
-      id: asString(conv['id']) ?? '',
-      participantId: userId,
-      participantName: name,
-      lastMessage: '',
-      lastMessageAt: DateTime.now(),
-      avatarUrl: avatarUrl,
-    );
+    final ChatThread thread =
+        _threadFromJson(asMap(ApiClient.unwrap(response)));
+    // Backend có thể trả thiếu title với dữ liệu cũ: dùng tên người dùng FE đã
+    // biết để danh sách không hiện "Cuộc trò chuyện".
+    if (thread.participantName.isEmpty || thread.participantName == 'Cuộc trò chuyện') {
+      return ChatThread(
+        id: thread.id,
+        participantId: userId,
+        participantName: name,
+        lastMessage: thread.lastMessage,
+        lastMessageAt: thread.lastMessageAt,
+        avatarUrl: thread.avatarUrl ?? avatarUrl,
+        unreadCount: thread.unreadCount,
+        isOnline: thread.isOnline,
+        isGroup: thread.isGroup,
+        lastSenderId: thread.lastSenderId,
+        lastSeen: thread.lastSeen,
+        memberCount: thread.memberCount,
+      );
+    }
+    return thread;
   }
 
   @override
@@ -287,15 +320,7 @@ class ApiChatService implements ChatService {
         'avatar_url': avatarUrl,
       },
     );
-    final Map<String, dynamic> conv = asMap(ApiClient.unwrap(response));
-    return ChatThread(
-      id: asString(conv['id']) ?? '',
-      participantId: '',
-      participantName: asString(conv['title']) ?? title,
-      lastMessage: '',
-      lastMessageAt: parseApiDate(conv['created_at']) ?? DateTime.now(),
-      avatarUrl: asString(conv['avatar_url']),
-    );
+    return _threadFromJson(asMap(ApiClient.unwrap(response)));
   }
 }
 
@@ -317,13 +342,24 @@ class MockChatService implements ChatService {
   }
 
   @override
-  Future<List<ChatMessage>> fetchMessages(String threadId) async {
+  Future<List<ChatMessage>> fetchMessages(String threadId,
+      {int page = 0}) async {
     final List<ChatMessage> messages = List<ChatMessage>.from(
       _messages[threadId] ?? const <ChatMessage>[],
     );
     messages
         .sort((ChatMessage a, ChatMessage b) => a.sentAt.compareTo(b.sentAt));
     return messages;
+  }
+
+  @override
+  Future<void> markRead(String threadId) async {
+    final int index =
+        _threads.indexWhere((ChatThread item) => item.id == threadId);
+    if (index == -1 || _threads[index].unreadCount == 0) {
+      return;
+    }
+    _threads[index] = _threads[index].copyWith(unreadCount: 0);
   }
 
   @override
@@ -335,6 +371,8 @@ class MockChatService implements ChatService {
       text: text.trim(),
       sentAt: DateTime.now(),
       isMine: true,
+      senderId: 'me',
+      senderName: 'Bạn',
     );
     _messages.putIfAbsent(threadId, () => <ChatMessage>[]).add(message);
     _updateThread(threadId, text.trim());
@@ -375,6 +413,8 @@ class MockChatService implements ChatService {
       lastMessage: 'Nhóm đã được tạo',
       lastMessageAt: DateTime.now(),
       avatarUrl: avatarUrl,
+      isGroup: true,
+      memberCount: memberIds.length + 1,
     );
     _threads.add(thread);
     _messages[thread.id] = <ChatMessage>[];

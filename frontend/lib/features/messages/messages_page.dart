@@ -31,14 +31,14 @@ class _MessagesPageState extends State<MessagesPage> {
       return;
     }
     _initialized = true;
-    _controller = MessagesController(AppScope.of(context).chatService);
-    _controller!.loadThreads();
+    // Dùng chung controller với MainShell/ChatPage (badge + thông báo tin mới).
+    _controller = AppScope.of(context).messages;
+    _controller!.ensureLoaded();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
-    _controller?.dispose();
     super.dispose();
   }
 
