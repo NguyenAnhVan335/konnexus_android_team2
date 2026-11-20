@@ -1,5 +1,7 @@
 package com.meta.junior.controller;
+import com.meta.junior.common.SystemRole;
 import com.meta.junior.dto.chat.conversation.AddMemberRequestDTO;
+import com.meta.junior.dto.chat.conversation.ConversationSummaryDTO;
 import com.meta.junior.dto.chat.conversation.CreateGroupRequestDTO;
 import com.meta.junior.dto.chat.conversation.MemberResponseDTO;
 import com.meta.junior.dto.chat.conversation.UpdateConvDTO;
@@ -36,29 +38,15 @@ public class ConversationController {
     @Authenticated
     public Response createGroupChat(CreateGroupRequestDTO dto){
         UUID creator_id = UUID.fromString(jwt.getSubject());
-        try {
-            return conversationService.createGroupChat(creator_id, dto.title, dto.memberIds, dto.avatar_url);
-        } catch (Exception e) {
-            return Response.status(500)
-                    .entity(
-                            Map.of("message", e.getMessage())
-                    )
-                    .build();
-        }
+        ConversationSummaryDTO summary =
+                conversationService.createGroupChat(creator_id, dto.title, dto.memberIds, dto.avatar_url);
+        return Response.ok(summary).build();
     }
     @GET
     @Authenticated
     public Response getMyConversations(){
         UUID myId = UUID.fromString(jwt.getSubject());
-        try {
-            return Response.ok(conversationService.getUserConversations(myId)).build();
-        }catch (Exception e) {
-            return Response.status(500)
-                    .entity(
-                            Map.of("message", e.getMessage())
-                    )
-                    .build();
-        }
+        return Response.ok(conversationService.getUserConversations(myId)).build();
     }
 
     @POST
@@ -73,8 +61,8 @@ public class ConversationController {
     @Path("/{id}/online-users")
     @Authenticated
     public Response getOnlineUsers(@PathParam("id") UUID conversationId){
-        List<UUID> onlineUserIds = conversationService.getOnlineUsersId(conversationId);
-
+        UUID myId = UUID.fromString(jwt.getSubject());
+        List<UUID> onlineUserIds = conversationService.getOnlineUsersId(conversationId, myId);
         return Response.ok(onlineUserIds).build();
     }
 
@@ -83,16 +71,27 @@ public class ConversationController {
     @Path("/{id}/members")
     @Authenticated
     public Response getMembers(@PathParam("id") UUID conversationId){
-        List<MemberResponseDTO> members = participantService.getMembers(conversationId);
-
+        UUID myId = UUID.fromString(jwt.getSubject());
+        List<MemberResponseDTO> members = participantService.getMembers(conversationId, myId);
         return Response.ok(members).build();
+    }
+
+    /** Đánh dấu đã đọc toàn bộ hội thoại (dùng khi mở màn hình chat). */
+    @POST
+    @Path("/{id}/read")
+    @Authenticated
+    public Response markRead(@PathParam("id") UUID conversationId){
+        UUID myId = UUID.fromString(jwt.getSubject());
+        conversationService.markRead(conversationId, myId);
+        return Response.ok(Map.of("message", "ok")).build();
     }
 
     @PUT
     @Path(("/{id}"))
     @Authenticated
     public Response updateConv(@PathParam("id") UUID conversation_id, UpdateConvDTO dto){
-        return conversationService.updateConv(conversation_id, dto);
+        UUID myId = UUID.fromString(jwt.getSubject());
+        return conversationService.updateConv(conversation_id, dto, myId, isSystemAdmin());
     }
 
 
@@ -105,18 +104,13 @@ public class ConversationController {
             @PathParam("user_id") UUID user_id,
             PromotingRoleDTO dto
             ){
-        long updated_row = participantService.promotingRole(conversation_id, user_id, dto.role);
-        if(updated_row==0)
-            return Response.serverError().build();
-        return Response.ok(
-                Map.of(
-                        "updated_row",
-                        updated_row
-                )
-        ).build();
+        UUID myId = UUID.fromString(jwt.getSubject());
+        long updated_row = participantService.promotingRole(
+                conversation_id, user_id, dto.role, myId, isSystemAdmin());
+        return Response.ok(Map.of("updated_row", updated_row)).build();
     }
 
-    //kick user out of group
+    //Kick user out of group (hoặc thành viên tự rời khi user_id = chính mình)
     @DELETE
     @Path("/{id}/members/{user_id}")
     @Authenticated
@@ -124,22 +118,18 @@ public class ConversationController {
             @PathParam("id") UUID conversation_id,
             @PathParam("user_id") UUID user_id
     ){
-        long deleted_row = participantService.kickUser(conversation_id, user_id);
-        if(deleted_row==0)
-            return Response.serverError().build();
-        return Response.ok(
-                Map.of(
-                        "deleted_row",
-                        deleted_row
-                )
-        ).build();
+        UUID myId = UUID.fromString(jwt.getSubject());
+        long deleted_row = participantService.removeMember(
+                conversation_id, user_id, myId, isSystemAdmin());
+        return Response.ok(Map.of("deleted_row", deleted_row)).build();
     }
 
     @DELETE
     @Path("/{id}")
     @Authenticated
     public Response deleteGroup(@PathParam("id") UUID conversation_id){
-        return conversationService.deleteGroup(conversation_id);
+        UUID myId = UUID.fromString(jwt.getSubject());
+        return conversationService.deleteGroup(conversation_id, myId, isSystemAdmin());
     }
 
     //Add member to conversation
@@ -150,7 +140,13 @@ public class ConversationController {
             @PathParam("id") UUID conversation_id,
             AddMemberRequestDTO dto
     ){
-        return participantService.addMember(conversation_id, dto.memberIds);
+        UUID myId = UUID.fromString(jwt.getSubject());
+        return participantService.addMember(conversation_id, dto.memberIds, myId, isSystemAdmin());
+    }
+
+    /** ADMIN hệ thống (JWT group) được phép quản lý mọi phòng chat. */
+    private boolean isSystemAdmin() {
+        return jwt.getGroups() != null && jwt.getGroups().contains(SystemRole.ADMIN.name());
     }
 
 }

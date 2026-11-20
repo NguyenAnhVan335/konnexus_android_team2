@@ -4,7 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.meta.junior.dto.chat.message.MessageRequestDTO;
-import com.meta.junior.entity.Message;
+import com.meta.junior.dto.chat.message.MessageViewDTO;
 import com.meta.junior.service.MessageService;
 import com.meta.junior.service.chatbot.BotReplyService;
 import com.meta.junior.websocket.ChatBroadcaster;
@@ -50,14 +50,15 @@ public class MessageController {
             @QueryParam("size") @DefaultValue("50") int size
     ){
         UUID user_id = UUID.fromString(jwt.getSubject());
-        List<Message> messages = messageService.getMessages(conversation_id, user_id, page, size);
+        List<MessageViewDTO> messages = messageService.getMessages(conversation_id, user_id, page, size);
         return Response.ok(messages).build();
     }
 
     @POST
     public Response sendMessage(MessageRequestDTO request) {
         UUID senderId = UUID.fromString(jwt.getSubject());
-        Message savedMsg = messageService.sendMessage(senderId, request.conversation_id, request.content, request.attachment_url);
+        MessageViewDTO savedMsg = messageService.sendMessage(
+                senderId, request.conversation_id, request.content, request.attachment_url);
 
         // Tin nhắn gửi qua REST vẫn phải xuất hiện ngay ở các client đang mở WebSocket.
         try {
@@ -77,6 +78,7 @@ public class MessageController {
     @GET
     @Path("/recent/{id}")
     public Response getRecentMessage(@PathParam("id") UUID conversation_id){
-        return Response.ok(messageService.getRecentMessages(conversation_id)).build();
+        UUID viewerId = UUID.fromString(jwt.getSubject());
+        return Response.ok(messageService.getRecentMessages(conversation_id, viewerId)).build();
     }
 }

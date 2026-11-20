@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.meta.junior.common.BotConstants;
 import com.meta.junior.controller.admin.AdminController;
 import com.meta.junior.dto.chat.message.MessageResponseDTO;
-import com.meta.junior.entity.Message;
+import com.meta.junior.dto.chat.message.MessageViewDTO;
 import com.meta.junior.service.MessageService;
 import com.meta.junior.websocket.ChatBroadcaster;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -130,7 +130,7 @@ public class BotReplyService {
      * Lỗi được ghi log nhưng không ném ra ngoài (chạy trong luồng async).
      */
     private void sendBotReply(UUID conversationId, String content) {
-        Message saved = messageService.sendMessage(
+        MessageViewDTO saved = messageService.sendMessage(
                 BotConstants.CHARLES_BOT_ID, conversationId, content, null);
 
         ObjectNode node = objectMapper.valueToTree(saved);

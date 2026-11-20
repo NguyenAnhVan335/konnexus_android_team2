@@ -251,7 +251,7 @@ WebSocket tự động suy ra từ URL này (`http` → `ws`, `https` → `wss`)
 | **Post** | `GET/POST /api/v1/posts`, `GET /api/v1/posts/{id}`, `/feed`, `/user/{userId}`, `/trending`, `GET /api/v1/posts/search`, `/tags/{tagName}` |
 | **Interaction** | `POST /api/v1/posts/{postId}/reactions`, `GET/POST /api/v1/posts/{postId}/comments`, `POST/GET .../comments/{commentId}/reactions` |
 | **Friendship** | `/api/friends/...` — danh sách bạn, lời mời, chấp nhận/từ chối/huỷ, trạng thái quan hệ |
-| **Chat REST** | `GET/POST /api/conversations`, `POST /api/conversations/direct/{userId}`, `GET /api/conversations/{id}/members`, `GET/POST /api/messages`, `GET /api/messages/recent/{id}` |
+| **Chat REST** | `GET/POST /api/conversations` và `POST /api/conversations/direct/{userId}` (trả `ConversationSummaryDTO`: `unread_count`, `other_user_online`, `last_message`, ...), `POST /api/conversations/{id}/read`, `GET /api/conversations/{id}/members`, `GET /api/conversations/{id}/online-users`, `GET/POST /api/messages` (trả `MessageViewDTO` kèm `username`/`avatar_url`), `GET /api/messages/recent/{id}`. Quản lý nhóm: `PUT/DELETE /api/conversations/{id}`, `POST /api/conversations/{id}/members`, `PUT .../members/{userId}/role`, `DELETE .../members/{userId}` — chỉ ADMIN của nhóm hoặc ADMIN hệ thống; chat DIRECT trả 403 |
 | **Chat WS** | `ws://<host>:8080/chat/{conversation_id}?token=<JWT>` |
 | **Notification** | `GET/POST/PUT/DELETE /api/v1/notifications` |
 | **Group** | `/api/groups` (tạo/tham gia/duyệt thành viên), `/api/groups/{id}/posts` (bài nhóm + duyệt) |
@@ -274,6 +274,17 @@ JWT được truyền qua query `?token=`; `WebSocketAuthFilter` chuyển thành
 WebSocket lẫn `POST /api/messages`) đều được `BotReplyService` xử lý bất đồng bộ:
 lưu tin bot vào DB trước rồi broadcast entity thật qua `ChatBroadcaster`.
 Tin nhắn gửi qua REST cũng được broadcast để client đang mở WS nhận ngay.
+
+Lưu ý vận hành chat:
+
+- Chỉ thành viên của hội thoại mới mở được WebSocket / xem thành viên / gửi tin
+  (người lạ nhận 403 JSON `{"message": ...}`, WebSocket bị đóng).
+- `type` thiếu hoặc null được coi là `CHAT`; lỗi khi xử lý một tin không làm
+  đóng kết nối.
+- `unread_count` tính từ `participants.last_read_at`; `POST
+  /api/conversations/{id}/read` và WS `READ` đều dời mốc này.
+- `PresenceService` chạy mỗi 30 giây, đặt `is_online=false` cho user có
+  `last_seen` cũ hơn 90 giây; dashboard admin dọn trạng thái trước khi đếm.
 
 ---
 

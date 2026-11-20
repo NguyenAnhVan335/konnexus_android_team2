@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.meta.junior.repository.PostRepo;
 import com.meta.junior.service.ConversationService;
 import com.meta.junior.service.MessageService;
+import com.meta.junior.service.PresenceService;
 import com.meta.junior.service.UserService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
@@ -34,6 +35,9 @@ public class AdminController {
     ConversationService conversationService;
 
     @Inject
+    PresenceService presenceService;
+
+    @Inject
     PostRepo postRepo;
 
     @Inject
@@ -51,6 +55,10 @@ public class AdminController {
     @Path("/dashboard")
     public Response getDashboardData() {
         ObjectNode response = objectMapper.createObjectNode();
+
+        // Dọn trạng thái online hết hạn trước khi đếm để dashboard không hiển thị
+        // những user đã tắt app từ lâu.
+        presenceService.expireStalePresence();
 
         response.put("totalUsers", userService.countAllUsers());
         response.put("onlineUsers", userService.countOnlineUsers());
@@ -115,7 +123,8 @@ public class AdminController {
     @DELETE
     @Path("/rooms/{id}")
     public Response deleteRoomByAdmin(@PathParam("id") UUID conversation_id) {
-        conversationService.deleteGroup(conversation_id);
+        // Admin hệ thống không đi qua kiểm tra quyền của chủ phòng.
+        conversationService.deleteGroupInternal(conversation_id);
         return Response.ok().build();
     }
 }

@@ -4,7 +4,6 @@ import com.meta.junior.dto.chat.conversation.UpdateConvDTO;
 import com.meta.junior.entity.Conversation;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.ws.rs.core.Response;
 
 import java.util.List;
 import java.util.Optional;
@@ -38,10 +37,7 @@ public class ConversationRepo implements PanacheRepositoryBase<Conversation, UUI
                 .getResultList();
     }
 
-    public Response updateConv(UUID conversationId, UpdateConvDTO dto) {
-        long updated_row = update("title = ?1, avatar_url = ?2 WHERE id = ?3", dto.title, dto.avatar_url, conversationId);
-        if(updated_row==0)
-            return Response.serverError().build();
-        return Response.ok().build();
+    public long updateConv(UUID conversationId, UpdateConvDTO dto) {
+        return update("title = ?1, avatar_url = ?2 WHERE id = ?3", dto.title, dto.avatar_url, conversationId);
     }
 }
