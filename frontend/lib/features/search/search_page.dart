@@ -84,7 +84,7 @@ class _SearchPageState extends State<SearchPage> {
                 textInputAction: TextInputAction.search,
                 onChanged: (String value) {
                   controller.updateQuery(value);
-                  postSearch.search(value);
+                  postSearch.onQueryChanged(value);
                 },
                 decoration: InputDecoration(
                   hintText: 'Tìm người dùng hoặc bài viết',

@@ -1,206 +1,103 @@
-    package com.meta.junior.websocket;
-    import com.fasterxml.jackson.core.JsonProcessingException;
-    import com.fasterxml.jackson.databind.ObjectMapper;
-    import com.fasterxml.jackson.databind.node.ObjectNode;
-    import com.meta.junior.controller.admin.AdminController;
-    import com.meta.junior.dto.chat.message.MessageResponseDTO;
-    import com.meta.junior.entity.Message;
-    import com.meta.junior.dto.chat.message.MessageRequestDTO;
-    import com.meta.junior.service.MessageReadService;
-    import com.meta.junior.service.MessageService;
-    import com.meta.junior.service.chatbot.ChatbotService;
-    import io.quarkus.security.Authenticated;
-    import io.quarkus.websockets.next.*;
-    import jakarta.inject.Inject;
-    import org.eclipse.microprofile.jwt.JsonWebToken;
+package com.meta.junior.websocket;
 
-    import java.util.List;
-    import java.util.Map;
-    import java.util.UUID;
-    import java.util.concurrent.CompletableFuture;
-    import java.util.concurrent.ConcurrentHashMap;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.meta.junior.dto.chat.message.MessageRequestDTO;
+import com.meta.junior.entity.Message;
+import com.meta.junior.service.MessageReadService;
+import com.meta.junior.service.MessageService;
+import com.meta.junior.service.chatbot.BotReplyService;
+import io.quarkus.security.Authenticated;
+import io.quarkus.websockets.next.OnClose;
+import io.quarkus.websockets.next.OnOpen;
+import io.quarkus.websockets.next.OnTextMessage;
+import io.quarkus.websockets.next.PathParam;
+import io.quarkus.websockets.next.WebSocket;
+import io.quarkus.websockets.next.WebSocketConnection;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.jboss.logging.Logger;
 
-    @WebSocket(path = "/chat/{conversation_id}")
-    @Authenticated
-    public class ChatWebSocket {
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
-        @Inject
-        OpenConnections connections;
+@WebSocket(path = "/chat/{conversation_id}")
+@Authenticated
+public class ChatWebSocket {
 
-        @Inject
-        MessageService messageService;
+    private static final Logger LOG = Logger.getLogger(ChatWebSocket.class);
 
-        @Inject
-        MessageReadService msgReadService;
+    @Inject
+    MessageService messageService;
 
-        @Inject
-        ChatbotService chatbotService;
+    @Inject
+    MessageReadService msgReadService;
 
-        @Inject
-        JsonWebToken jwt;
+    @Inject
+    BotReplyService botReplyService;
 
-        @Inject
-        ObjectMapper objectMapper;
+    @Inject
+    ChatBroadcaster broadcaster;
 
-        // Dùng Map để nhớ connection nào của user nào
-        private static final Map<String, String> connectionUserMap = new ConcurrentHashMap<>();
+    @Inject
+    JsonWebToken jwt;
 
-        @OnOpen
-        public void onOpen(WebSocketConnection connection, @PathParam("conversation_id") String conversation_id){
-            String userId = jwt.getSubject();
+    @Inject
+    ObjectMapper objectMapper;
 
-            connectionUserMap.put(connection.id(), userId);
+    // Dùng Map để nhớ connection nào của user nào
+    private static final Map<String, String> connectionUserMap = new ConcurrentHashMap<>();
 
-            System.out.println("User ["+userId+"] joined the group chat!");
-        }
-
-        @OnTextMessage
-        public void onMessage(MessageRequestDTO request, @PathParam("conversation_id") String conversation_id) throws JsonProcessingException {
-            UUID senderId = UUID.fromString(jwt.getSubject());
-
-            if(request.type.equals("TYPING")){
-                String typing_json = "{\"type\":\"TYPING\", \"senderId\":\"" + senderId + "\"}";
-                broadcastToRoom(UUID.fromString(conversation_id), typing_json);
-                return;
-            }
-
-            if(request.type.equals("READ")){
-                msgReadService.markAsRead(request.message_id, senderId);
-                String read_json = "{\"type\":\"READ\", \"userId\":\"" + senderId + "\", \"message_id\":\"" + request.message_id + "\"}";
-                broadcastToRoom(UUID.fromString(conversation_id), read_json);
-                return;
-            }
-
-            Message saved_msg = messageService.sendMessage(senderId, UUID.fromString(conversation_id), request.content, request.attachment_url);
-
-            ObjectNode userMsgNode = objectMapper.valueToTree(saved_msg);
-            userMsgNode.put("type", "CHAT");
-            broadcastToRoom(UUID.fromString(conversation_id), objectMapper.writeValueAsString(userMsgNode));
-
-            if (request.content != null && request.content.toLowerCase().startsWith("@charles")) {
-
-                if (!AdminController.isBotActive()) {
-                    try {
-                        String disableContent = "Trời nóng quá nên tôi đang nghỉ mát không tiện giúp bạn mất rùi. Thông cảm chút nhoa <3!";
-                        ObjectNode disabledNode = objectMapper.createObjectNode();
-                        disabledNode.put("type", "CHAT");
-                        disabledNode.put("id", System.currentTimeMillis());
-                        disabledNode.put("user_id", MessageService.CHARLES_BOT_ID.toString());
-                        disabledNode.put("content", disableContent);
-                        disabledNode.put("attachment_url", (String) null);
-
-                        broadcastToRoom(UUID.fromString(conversation_id), objectMapper.writeValueAsString(disabledNode));
-
-                        messageService.sendMessage(MessageService.CHARLES_BOT_ID,
-                                UUID.fromString(conversation_id),
-                                disableContent,
-                                null);
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
-                    return;
-                }
-
-                String prompt = request.content.substring(8).trim();
-
-                String botTypingJson = "{\"type\":\"TYPING\", \"senderId\":\"bot_charles\"}";
-                broadcastToRoom(UUID.fromString(conversation_id), botTypingJson);
-
-                if(prompt.toLowerCase().contains("tóm tắt")){
-                    List<MessageResponseDTO> recentMessages = messageService.getRecentMessages(UUID.fromString(conversation_id));
-
-                    StringBuilder historyBuilder = new StringBuilder();
-                    historyBuilder.append("Đây là lịch sử trò chuyện gần đây của nhóm:\n");
-
-                    for(var msg : recentMessages){
-                        String senderName = msg.username;
-                        historyBuilder.append("- ")
-                                .append(senderName)
-                                .append(": ")
-                                .append(msg.content)
-                                .append("\n");
-                    }
-                    String finalChatHistory = historyBuilder.toString();
-                    CompletableFuture.runAsync(() -> {
-                        try {
-                            // Gọi hàm summarize của AI Service
-                            String aiSummary = chatbotService.summerize(finalChatHistory);
-
-                            // Đóng gói JSON gửi trả về cho cả phòng chat
-                            ObjectNode botMsgNode = objectMapper.createObjectNode();
-                            botMsgNode.put("type", "CHAT");
-                            botMsgNode.put("id", System.currentTimeMillis());
-                            botMsgNode.put("user_id", MessageService.CHARLES_BOT_ID.toString());
-                            botMsgNode.put("content", aiSummary); // Trả về bản tóm tắt
-                            botMsgNode.put("attachment_url", (String) null);
-
-                            broadcastToRoom(UUID.fromString(conversation_id), objectMapper.writeValueAsString(botMsgNode));
-
-                            messageService.sendMessage(
-                                    MessageService.CHARLES_BOT_ID,
-                                    UUID.fromString(conversation_id),
-                                    aiSummary,
-                                    null
-                            );
-                        } catch (Exception e) {
-                            e.printStackTrace();
-                            broadcastToRoom(UUID.fromString(conversation_id), "{\"type\":\"CHAT\", \"user_id\":\"bot_charles\", \"content\":\"Charles không đọc được lịch sử chat, thử lại sau nhé bạn hiền!\"}");
-                        }
-                    });
-                }else{
-                    CompletableFuture.runAsync(() -> {
-                        try {
-                            String aiResponse = chatbotService.ask(prompt);
-
-
-                            ObjectNode botMsgNode = objectMapper.createObjectNode();
-                            botMsgNode.put("type", "CHAT");
-                            botMsgNode.put("id", System.currentTimeMillis()); // ID tạm thời
-                            botMsgNode.put("user_id", MessageService.CHARLES_BOT_ID.toString());
-                            botMsgNode.put("content", aiResponse);
-                            botMsgNode.put("attachment_url", (String) null);
-
-                            broadcastToRoom(UUID.fromString(conversation_id), objectMapper.writeValueAsString(botMsgNode));
-
-                            messageService.sendMessage(
-                                            MessageService.CHARLES_BOT_ID,
-                                            UUID.fromString(conversation_id),
-                                            aiResponse,
-                                            null
-                                            );
-
-                        } catch (Exception e) {
-                            System.err.println("Lỗi khi gọi Charles AI: " + e.getMessage());
-                        }
-                    });
-                }
-            }
-        }
-
-        @OnClose
-        public void onClose(WebSocketConnection connection, @PathParam("conversation_id") String conversation_id){
-
-            String user_id = connectionUserMap.getOrDefault(connection.id(), jwt.getSubject());
-
-            System.out.println("User ["+user_id+"] left the group chat ["+conversation_id+"]!");
-
-            // Không đánh dấu offline ở đây: người dùng có thể chỉ đóng màn hình
-            // chat trong khi vẫn đang dùng app. Trạng thái online do heartbeat/
-            // vòng đời ứng dụng quản lý qua PUT /api/users/status.
-
-            // Dọn rác
-            connectionUserMap.remove(connection.id());
-        }
-
-        private void broadcastToRoom(UUID conversation_id, String json_msg){
-            connections.forEach(conn -> {
-                try {
-                    if(conversation_id.toString().equals(conn.pathParam("conversation_id"))){
-                        conn.sendTextAndAwait(json_msg);
-                    }
-                } catch (Exception e) {
-                    System.err.println("Bỏ qua kết nối lỗi: " + e.getMessage());
-                }
-            });
-        }
+    @OnOpen
+    public void onOpen(WebSocketConnection connection, @PathParam("conversation_id") String conversationId) {
+        String userId = jwt.getSubject();
+        connectionUserMap.put(connection.id(), userId);
+        LOG.infof("User [%s] joined the group chat [%s]!", userId, conversationId);
     }
+
+    @OnTextMessage
+    public void onMessage(MessageRequestDTO request, @PathParam("conversation_id") String conversationId)
+            throws JsonProcessingException {
+        UUID senderId = UUID.fromString(jwt.getSubject());
+        UUID roomId = UUID.fromString(conversationId);
+
+        if ("TYPING".equals(request.type)) {
+            broadcaster.broadcast(roomId,
+                    "{\"type\":\"TYPING\", \"senderId\":\"" + senderId + "\"}");
+            return;
+        }
+
+        if ("READ".equals(request.type)) {
+            msgReadService.markAsRead(request.message_id, senderId);
+            broadcaster.broadcast(roomId,
+                    "{\"type\":\"READ\", \"userId\":\"" + senderId
+                            + "\", \"message_id\":\"" + request.message_id + "\"}");
+            return;
+        }
+
+        Message savedMessage = messageService.sendMessage(
+                senderId, roomId, request.content, request.attachment_url);
+
+        ObjectNode userMsgNode = objectMapper.valueToTree(savedMessage);
+        userMsgNode.put("type", "CHAT");
+        broadcaster.broadcast(roomId, objectMapper.writeValueAsString(userMsgNode));
+
+        // Bot Charles dùng chung logic với REST: lưu DB trước rồi mới broadcast.
+        botReplyService.handleUserMessage(roomId, request.content);
+    }
+
+    @OnClose
+    public void onClose(WebSocketConnection connection, @PathParam("conversation_id") String conversationId) {
+        String userId = connectionUserMap.getOrDefault(connection.id(), jwt.getSubject());
+        LOG.infof("User [%s] left the group chat [%s]!", userId, conversationId);
+
+        // Không đánh dấu offline ở đây: người dùng có thể chỉ đóng màn hình
+        // chat trong khi vẫn đang dùng app. Trạng thái online do heartbeat/
+        // vòng đời ứng dụng quản lý qua PUT /api/users/status.
+
+        // Dọn rác
+        connectionUserMap.remove(connection.id());
+    }
+}

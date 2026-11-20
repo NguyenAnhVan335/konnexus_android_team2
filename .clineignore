@@ -1,0 +1,8 @@
+docs/note.txt
+*.pem
+backend.log
+backend.err.log
+target/
+frontend/build/
+frontend/.dart_tool/
+.git/

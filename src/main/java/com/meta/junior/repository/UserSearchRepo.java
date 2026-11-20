@@ -1,5 +1,6 @@
 package com.meta.junior.repository;
 
+import com.meta.junior.common.BotConstants;
 import com.meta.junior.entity.User;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -22,10 +23,13 @@ public class UserSearchRepo
                     OR LOWER(email) LIKE ?1
                 )
                 AND id <> ?2
+                AND id <> ?3
                 ORDER BY username
                 """,
                 search,
-                currentUserId
+                currentUserId,
+                // Không trả tài khoản bot trong kết quả tìm kiếm người dùng.
+                BotConstants.CHARLES_BOT_ID
         ).list();
     }
 }

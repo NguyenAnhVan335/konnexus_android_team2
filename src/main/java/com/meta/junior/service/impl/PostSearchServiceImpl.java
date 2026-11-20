@@ -12,11 +12,13 @@ import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.panache.common.Page;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
 
 @ApplicationScoped
+@Transactional
 public class PostSearchServiceImpl implements PostSearchService {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
@@ -88,14 +90,19 @@ public class PostSearchServiceImpl implements PostSearchService {
     private PageResponseDTO<PostResponseDTO> toPaginatedResponse(PanacheQuery<Post> query, int pageIndex, int pageSize) {
         List<Post> posts = query.list();
 
+        // Chỉ gọi count() MỘT lần: Panache pageCount() sẽ chạy lại count query,
+        // vừa tốn truy vấn vừa dễ lỗi khi câu gốc có join.
+        long totalElements = query.count();
+        int totalPages = (int) ((totalElements + pageSize - 1) / pageSize);
+
         // Early return: Nếu không có kết quả, không chạy thêm bất kỳ query batch nào
         if (posts.isEmpty()) {
             return PageResponseDTO.of(
                     Collections.emptyList(),
                     pageIndex,
                     pageSize,
-                    query.count(),
-                    query.pageCount()
+                    totalElements,
+                    totalPages
             );
         }
 
@@ -126,8 +133,8 @@ public class PostSearchServiceImpl implements PostSearchService {
                 items,
                 pageIndex,
                 pageSize,
-                query.count(),
-                query.pageCount()
+                totalElements,
+                totalPages
         );
     }
 }

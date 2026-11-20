@@ -1,6 +1,7 @@
 package com.meta.junior.service;
 
 
+import com.meta.junior.common.BotConstants;
 import com.meta.junior.dto.chat.message.MessageResponseDTO;
 import com.meta.junior.entity.Message;
 import com.meta.junior.repository.MessageRepo;
@@ -14,6 +15,7 @@ import jakarta.ws.rs.core.Response;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -24,7 +26,7 @@ import java.util.stream.Collectors;
 public class MessageService {
 
     /** ID cố định của chatbot "Charles" trong bảng users (dùng để gửi tin nhắn thay bot). */
-    public static final UUID CHARLES_BOT_ID = UUID.fromString("2d61b0d1-1512-494b-ba1d-bf1c55de1173");
+    public static final UUID CHARLES_BOT_ID = BotConstants.CHARLES_BOT_ID;
 
     @Inject
     ParticipantRepo paticipantRepo;
@@ -69,17 +71,31 @@ public class MessageService {
         return msg;
     }
 
-    //get 20 latest messages in group
+    // Lấy 20 tin nhắn MỚI nhất trong phòng, rồi đảo lại để trả về theo thứ tự thời gian.
+    @Transactional
     public List<MessageResponseDTO> getRecentMessages(UUID conversationId) {
-        String query = "SELECT m.content, u.username FROM Message m " +
-                "JOIN User u ON m.user_id = u.id " +
-                "WHERE m.conversation_id = ?1 AND m.attachment_url IS NULL " +
-                "ORDER BY m.created_at ASC " +
-                "LIMIT 20";
-        return messageRepo.getEntityManager()
+        // Constructor MessageResponseDTO(username, content): thứ tự select phải là
+        // tên người gửi TRƯỚC rồi mới tới nội dung.
+        // LEFT JOIN + CASE: user không tồn tại (hoặc chính bot) hiển thị tên "Charles"
+        // thay vì bị loại khỏi kết quả như INNER JOIN trước đây.
+        String query = "SELECT new com.meta.junior.dto.chat.message.MessageResponseDTO("
+                + "CASE WHEN u.id = :botId OR u.id IS NULL THEN :botName ELSE u.username END, "
+                + "m.content) "
+                + "FROM Message m "
+                + "LEFT JOIN User u ON m.user_id = u.id "
+                + "WHERE m.conversation_id = ?1 AND m.attachment_url IS NULL "
+                + "ORDER BY m.created_at DESC";
+
+        List<MessageResponseDTO> latest = messageRepo.getEntityManager()
                 .createQuery(query, MessageResponseDTO.class)
                 .setParameter(1, conversationId)
+                .setParameter("botId", BotConstants.CHARLES_BOT_ID)
+                .setParameter("botName", BotConstants.CHARLES_BOT_NAME)
+                .setMaxResults(20)
                 .getResultList();
+
+        Collections.reverse(latest);
+        return latest;
     }
 
     public long countMessagesToday() {

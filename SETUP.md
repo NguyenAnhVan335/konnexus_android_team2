@@ -154,6 +154,7 @@ Backend đọc cấu hình từ biến môi trường (xem `src/main/resources/a
 | `DB_PASSWORD` | ✅ | `konnexus` |
 | `CLOUDINARY_URL` | ✅ khi upload ảnh/video | `cloudinary://<api_key>:<api_secret>@<cloud_name>` |
 | `GROQ_API_KEY` | ✅ khi dùng chatbot | `gsk_xxxxxxxx` |
+| `GROQ_MODEL` | ❌ | `openai/gpt-oss-120b` (mặc định); model cũ `llama-3.3-70b-versatile` đã bị Groq gỡ |
 | `QUARKUS_HTTP_HOST` | ❌ | `0.0.0.0` (để điện thoại thật truy cập) |
 | `JWT_PRIVATE_KEY_LOCATION` | ❌ | mặc định `jwt/privateKey.pem` |
 | `JWT_PUBLIC_KEY_LOCATION` | ❌ | mặc định `jwt/publicKey.pem` |
@@ -166,6 +167,7 @@ $env:DB_USERNAME    = "konnexus"
 $env:DB_PASSWORD    = "konnexus"
 $env:CLOUDINARY_URL = "cloudinary://<api_key>:<api_secret>@<cloud_name>"
 $env:GROQ_API_KEY   = "gsk_<your_key>"
+$env:GROQ_MODEL     = "openai/gpt-oss-120b"   # tùy chọn
 $env:QUARKUS_HTTP_HOST = "0.0.0.0"
 ```
 
@@ -182,7 +184,9 @@ Với **CMD**: `set DB_JDBC_URL=...`
   có sẵn chuỗi `cloudinary://...`; copy nguyên văn vào `CLOUDINARY_URL`.
   Gói free giới hạn ~10 MB/ảnh, ~100 MB/video.
 - **Groq**: <https://console.groq.com/keys> → *Create API Key* → gán vào `GROQ_API_KEY`.
-  Model đang dùng: `llama-3.3-70b-versatile` (khai báo trong `application.properties`).
+  Model mặc định: `openai/gpt-oss-120b` (khai báo trong `application.properties`,
+  đổi bằng biến `GROQ_MODEL`). **Lưu ý:** model cũ `llama-3.3-70b-versatile` đã bị
+  Groq gỡ nên sẽ trả lỗi 404 `model_not_found` — đừng cấu hình lại model này.
 
 > Backend cần các biến này để khởi động và chạy đầy đủ tính năng. Nếu thiếu
 > `CLOUDINARY_URL` hoặc `GROQ_API_KEY`, backend có thể lỗi khi khởi động hoặc khi
@@ -449,7 +453,7 @@ Kỳ vọng: `HTTP/1.1 200` + JSON `{"token":"eyJ..."}`.
 | `Unrecognized configuration key ...` | Cảnh báo cấu hình | Chỉ là warning, không chặn chạy |
 | Ứng dụng báo `403` khi đăng nhập | Tài khoản chưa xác thực email | Mở link `[EmailVerification]` trong log backend |
 | `401` khi gọi API bằng curl | Thiếu header/token hết hạn | Thêm `Authorization: Bearer <token>`, đăng nhập lại |
-| Chatbot không trả lời | Thiếu `GROQ_API_KEY` hoặc bot bị tắt | Kiểm tra key; bật bot ở trang quản trị |
+| Chatbot không trả lời | Thiếu `GROQ_API_KEY`, bot bị tắt, hoặc model đã bị Groq gỡ | Kiểm tra key; bật bot ở trang quản trị; đặt `GROQ_MODEL=openai/gpt-oss-120b` (model cũ `llama-3.3-70b-versatile` đã bị gỡ) |
 | Upload trả lỗi 500/401 | `CLOUDINARY_URL` sai | Copy lại đúng chuỗi `cloudinary://key:secret@cloud_name` |
 | Upload file lớn thất bại | Vượt giới hạn Cloudinary free | Nén ảnh/video hoặc nâng gói Cloudinary |
 
@@ -499,7 +503,7 @@ flutter pub get
 - [ ] `git checkout vanna` và `git pull` bản mới nhất.
 - [ ] JDK 17 là JDK mặc định (`java -version`).
 - [ ] PostgreSQL chạy, database `konnexus_db` tồn tại.
-- [ ] Đã đặt đủ biến môi trường `DB_*`, `CLOUDINARY_URL`, `GROQ_API_KEY`.
+- [ ] Đã đặt đủ biến môi trường `DB_*`, `CLOUDINARY_URL`, `GROQ_API_KEY` (và `GROQ_MODEL` nếu muốn đổi model).
 - [ ] `.\mvnw.cmd quarkus:dev` chạy, mở được `http://localhost:8080/q/dev`.
 - [ ] Đăng ký + mở link xác thực email trong log + đăng nhập được.
 - [ ] `flutter doctor` không có lỗi Android toolchain.

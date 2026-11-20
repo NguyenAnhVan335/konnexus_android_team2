@@ -162,9 +162,8 @@ public class PostRepo implements PanacheRepositoryBase<Post, UUID> {
         String query = """
                 select p
                 from Post p
-                left join fetch p.author
                 where p.isDeleted = false
-                  and lower(p.content) like lower(:keyword) escape '\'
+                  and lower(p.content) like lower(:keyword) escape '!'
                   and (
                       p.privacy = :publicPrivacy
                       or p.author.id = :currentUserId
@@ -231,7 +230,6 @@ public class PostRepo implements PanacheRepositoryBase<Post, UUID> {
         String query = """
                 select p
                 from Post p
-                left join fetch p.author
                 where p.isDeleted = false
                   and exists (
                       select 1

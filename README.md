@@ -43,7 +43,7 @@ gồm hai phần nằm trong cùng repository:
 | **Tương tác** | 6 loại cảm xúc (`LIKE`, `LOVE`, `HAHA`, `WOW`, `SAD`, `ANGRY`), bình luận + trả lời dạng cây, cảm xúc cho bình luận |
 | **Bạn bè** | Tìm kiếm người dùng, gửi/nhận lời mời, chấp nhận/từ chối/huỷ, bỏ kết bạn, trạng thái quan hệ |
 | **Tin nhắn** | Chat 1-1 và chat nhóm, **realtime qua WebSocket**, trạng thái đang nhập (typing), đã đọc (read receipt), gửi ảnh/tệp, tạo nhóm |
-| **Chatbot "Charles"** | Trả lời tự động khi được tag `@charles` trong hội thoại (Groq — `llama-3.3-70b-versatile`) |
+| **Chatbot "Charles"** | Trả lời tự động khi được tag `@charles` trong hội thoại (Groq — `openai/gpt-oss-120b`, đổi được qua `GROQ_MODEL`) |
 | **Thông báo** | Danh sách thông báo, badge số chưa đọc, đánh dấu đã đọc, xoá thông báo |
 | **Hồ sơ** | Trang cá nhân (mình/người khác), chỉnh sửa hồ sơ + avatar, lịch sử hoạt động, cài đặt giao diện |
 | **Nhóm (Groups)** | Tạo/tham gia nhóm, duyệt yêu cầu thành viên, bài đăng nhóm chờ duyệt, phân quyền thành viên |
@@ -165,6 +165,7 @@ $env:DB_USERNAME   = "konnexus"
 $env:DB_PASSWORD   = "konnexus"
 $env:CLOUDINARY_URL = "cloudinary://<api_key>:<api_secret>@<cloud_name>"
 $env:GROQ_API_KEY  = "gsk_<your_key>"
+$env:GROQ_MODEL    = "openai/gpt-oss-120b"   # tùy chọn: đổi model Groq khi cần
 $env:QUARKUS_HTTP_HOST = "0.0.0.0"      # cần khi chạy app trên điện thoại thật
 
 .\mvnw.cmd quarkus:dev
@@ -222,6 +223,7 @@ flutter run --dart-define=KONNEXUS_API_BASE_URL=http://10.0.2.2:8080
 | `DB_USERNAME`, `DB_PASSWORD` | ✅ | Tài khoản PostgreSQL/Neon |
 | `CLOUDINARY_URL` | ✅ khi upload media | `cloudinary://<api_key>:<api_secret>@<cloud_name>` |
 | `GROQ_API_KEY` | ✅ khi dùng chatbot | API key Groq (OpenAI-compatible) |
+| `GROQ_MODEL` | ❌ | Mặc định `openai/gpt-oss-120b`; model cũ `llama-3.3-70b-versatile` đã bị Groq gỡ |
 | `JWT_PRIVATE_KEY_LOCATION`, `JWT_PUBLIC_KEY_LOCATION` | ❌ | Mặc định `jwt/privateKey.pem`, `jwt/publicKey.pem` |
 | `JWT_ISSUER` | ❌ | Mặc định `konnexus-jwt` |
 | `QUARKUS_HTTP_HOST` | ❌ | Đặt `0.0.0.0` để thiết bị khác trong LAN truy cập |
@@ -268,8 +270,10 @@ Client gửi JSON `MessageRequestDTO` với `type`:
 | `READ` | Đánh dấu đã đọc + broadcast |
 
 JWT được truyền qua query `?token=`; `WebSocketAuthFilter` chuyển thành header
-`Authorization: Bearer ...` cho handshake. Tin nhắn có `@charles` được chatbot xử lý
-bất đồng bộ và broadcast thêm tin nhắn của bot.
+`Authorization: Bearer ...` cho handshake. Tin nhắn có `@charles` (gửi qua cả
+WebSocket lẫn `POST /api/messages`) đều được `BotReplyService` xử lý bất đồng bộ:
+lưu tin bot vào DB trước rồi broadcast entity thật qua `ChatBroadcaster`.
+Tin nhắn gửi qua REST cũng được broadcast để client đang mở WS nhận ngay.
 
 ---
 
@@ -311,7 +315,7 @@ Sau khi sửa **frontend**: build lại APK hoặc dùng `flutter run` (hot relo
 | Đăng nhập báo tài khoản chưa kích hoạt | Chưa mở link xác thực email | Tìm `[EmailVerification]` trong log backend và mở link |
 | `403` ở màn hình admin | Tài khoản không có role `ADMIN` | `UPDATE users SET role='ADMIN' WHERE email='...'` rồi đăng nhập lại |
 | Lỗi upload ảnh | Thiếu/sai `CLOUDINARY_URL` hoặc file vượt hạn mức Cloudinary | Kiểm tra biến môi trường; Cloudinary free ~10 MB ảnh / ~100 MB video |
-| Chatbot không trả lời | Thiếu `GROQ_API_KEY` hoặc bot bị tắt | Kiểm tra key; bật bot trong trang Admin |
+| Chatbot không trả lời | Thiếu `GROQ_API_KEY`, bot bị tắt, hoặc `GROQ_MODEL` trỏ tới model đã bị gỡ (`llama-3.3-70b-versatile` → 404 `model_not_found`) | Kiểm tra key; bật bot trong trang Admin; đặt `GROQ_MODEL=openai/gpt-oss-120b` (hoặc model Groq còn hỗ trợ) |
 | Gradle báo JDK sai | Flutter chọn JDK > 17 | `flutter config --jdk-dir="C:\Program Files\Eclipse Adoptium\jdk-17..."` |
 | Gradle tải NDK rất lâu | Mạng chậm | Xem hướng dẫn tải NDK thủ công trong [SETUP.md](SETUP.md) |
 

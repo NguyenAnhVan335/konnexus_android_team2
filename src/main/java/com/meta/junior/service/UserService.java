@@ -1,5 +1,6 @@
 package com.meta.junior.service;
 import com.meta.junior.common.ApiResponse;
+import com.meta.junior.common.BotConstants;
 import com.meta.junior.common.SystemRole;
 import com.meta.junior.dto.ChangePasswordRequestDTO;
 import com.meta.junior.dto.RegisterRequestDTO;
@@ -31,7 +32,8 @@ public class UserService {
     EmailService emailService;
 
     public List<User> getAll(){
-        List<User> list = userRepo.findAll().list();
+        // Loại tài khoản bot Charles khỏi danh sách người dùng (trang admin, gợi ý...).
+        List<User> list = userRepo.find("id <> ?1", BotConstants.CHARLES_BOT_ID).list();
         return list;
     }
     @Transactional
@@ -215,12 +217,13 @@ public class UserService {
     }
 
     public long countAllUsers() {
-        return userRepo.count();
+        // Không tính tài khoản bot Charles trong thống kê người dùng.
+        return userRepo.count("id <> ?1", BotConstants.CHARLES_BOT_ID);
     }
 
     /** Số người dùng đang online (`is_online = true`). */
     public long countOnlineUsers() {
-        return userRepo.count("is_online = true");
+        return userRepo.count("is_online = true and id <> ?1", BotConstants.CHARLES_BOT_ID);
     }
 
     @Transactional
