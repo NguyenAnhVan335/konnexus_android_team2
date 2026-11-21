@@ -130,14 +130,14 @@ public class ChatWebSocket {
 
     private void handleChat(UUID roomId, UUID senderId, MessageRequestDTO request) {
         MessageViewDTO savedMessage = messageService.sendMessage(
-                senderId, roomId, request.content, request.attachment_url);
+                senderId, roomId, request.content, request.attachment_url, request.reply_to_id);
 
         ObjectNode userMsgNode = objectMapper.valueToTree(savedMessage);
         userMsgNode.put("type", "CHAT");
         broadcaster.broadcast(roomId, userMsgNode.toString());
 
         // Bot Charles dùng chung logic với REST: lưu DB trước rồi mới broadcast.
-        botReplyService.handleUserMessage(roomId, request.content);
+        botReplyService.handleUserMessage(senderId, roomId, request.content);
     }
 
     private UUID parseUuid(String value) {

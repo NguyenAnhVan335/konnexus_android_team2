@@ -8,11 +8,14 @@ public class MemberResponseDTO {
     public String username;
     public GroupRole group_role;
     public String avatar_url;
+    public Boolean is_online;
 
-    public MemberResponseDTO(UUID user_id, String username, GroupRole group_role, String avatar_url) {
+    public MemberResponseDTO(UUID user_id, String username, GroupRole group_role,
+                             String avatar_url, Boolean is_online) {
         this.user_id = user_id;
         this.username = username;
         this.group_role = group_role;
         this.avatar_url = avatar_url;
+        this.is_online = is_online;
     }
 }

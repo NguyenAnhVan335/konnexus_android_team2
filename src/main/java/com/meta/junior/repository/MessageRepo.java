@@ -44,6 +44,7 @@ public class MessageRepo implements PanacheRepositoryBase<Message, UUID> {
                         + "JOIN Participant p ON p.conversation_id = m.conversation_id "
                         + "WHERE m.conversation_id IN :ids AND p.user_id = :viewerId "
                         + "AND m.user_id <> :viewerId "
+                        + "AND (m.is_recalled IS NULL OR m.is_recalled = false) "
                         + "AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at) "
                         + "GROUP BY m.conversation_id", Object[].class)
                 .setParameter("ids", conversationIds)

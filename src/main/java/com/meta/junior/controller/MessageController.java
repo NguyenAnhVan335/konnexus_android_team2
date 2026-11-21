@@ -4,7 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.meta.junior.dto.chat.message.MessageRequestDTO;
+import com.meta.junior.dto.chat.message.MessageUpdateDTO;
 import com.meta.junior.dto.chat.message.MessageViewDTO;
+import com.meta.junior.common.SystemRole;
 import com.meta.junior.service.MessageService;
 import com.meta.junior.service.chatbot.BotReplyService;
 import com.meta.junior.websocket.ChatBroadcaster;
@@ -58,22 +60,57 @@ public class MessageController {
     public Response sendMessage(MessageRequestDTO request) {
         UUID senderId = UUID.fromString(jwt.getSubject());
         MessageViewDTO savedMsg = messageService.sendMessage(
-                senderId, request.conversation_id, request.content, request.attachment_url);
+                senderId, request.conversation_id, request.content, request.attachment_url,
+                request.reply_to_id);
 
         // Tin nhắn gửi qua REST vẫn phải xuất hiện ngay ở các client đang mở WebSocket.
-        try {
-            ObjectNode node = objectMapper.valueToTree(savedMsg);
-            node.put("type", "CHAT");
-            chatBroadcaster.broadcast(request.conversation_id, objectMapper.writeValueAsString(node));
-        } catch (JsonProcessingException e) {
-            LOG.error("Không thể broadcast tin nhắn REST trong phòng " + request.conversation_id, e);
-        }
+        broadcast(savedMsg, request.conversation_id, "CHAT");
 
         // Kích hoạt Charles cho cả luồng REST (trước đây chỉ WebSocket mới có).
-        botReplyService.handleUserMessage(request.conversation_id, request.content);
+        botReplyService.handleUserMessage(senderId, request.conversation_id, request.content);
 
         return Response.status(Response.Status.CREATED).entity(savedMsg).build();
     }
+
+    /** Sửa nội dung tin nhắn (chỉ người gửi, trong 15 phút, không phải tin ảnh/SYSTEM). */
+    @PUT
+    @Path("/{id}")
+    public Response updateMessage(@PathParam("id") UUID messageId, MessageUpdateDTO dto) {
+        UUID userId = UUID.fromString(jwt.getSubject());
+        MessageViewDTO updated = messageService.updateMessage(
+                userId, messageId, dto == null ? null : dto.content);
+        broadcast(updated, updated.conversation_id, "UPDATE");
+        return Response.ok(updated).build();
+    }
+
+    /** Thu hồi tin nhắn (người gửi, hoặc quản trị viên nhóm với tin của người khác). */
+    @DELETE
+    @Path("/{id}")
+    public Response recallMessage(@PathParam("id") UUID messageId) {
+        UUID userId = UUID.fromString(jwt.getSubject());
+        MessageViewDTO recalled = messageService.recallMessage(userId, messageId, isSystemAdmin());
+        broadcast(recalled, recalled.conversation_id, "UPDATE");
+        return Response.ok(recalled).build();
+    }
+
+    /** Phát một MessageViewDTO kèm `type` (CHAT/UPDATE) tới mọi client trong phòng. */
+    private void broadcast(MessageViewDTO message, UUID conversationId, String type) {
+        if (message == null || conversationId == null) {
+            return;
+        }
+        try {
+            ObjectNode node = objectMapper.valueToTree(message);
+            node.put("type", type);
+            chatBroadcaster.broadcast(conversationId, objectMapper.writeValueAsString(node));
+        } catch (JsonProcessingException e) {
+            LOG.error("Không thể broadcast tin nhắn REST trong phòng " + conversationId, e);
+        }
+    }
+
+    private boolean isSystemAdmin() {
+        return jwt.getGroups() != null && jwt.getGroups().contains(SystemRole.ADMIN.name());
+    }
+
 
     @GET
     @Path("/recent/{id}")

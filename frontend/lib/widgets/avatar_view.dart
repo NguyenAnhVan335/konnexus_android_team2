@@ -14,6 +14,7 @@ class AvatarView extends StatelessWidget {
     this.isOnline = false,
     this.showOnlineDot = false,
     this.onTap,
+    this.fallbackIcon,
   });
 
   final String name;
@@ -22,6 +23,9 @@ class AvatarView extends StatelessWidget {
   final bool isOnline;
   final bool showOnlineDot;
   final VoidCallback? onTap;
+
+  /// Biểu tượng thay cho chữ cái đầu (ví dụ nhóm chat dùng `Icons.groups`).
+  final IconData? fallbackIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +41,7 @@ class AvatarView extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
       child: url.isEmpty
-          ? _AvatarInitials(name: name, size: size)
+          ? _AvatarInitials(name: name, size: size, fallbackIcon: fallbackIcon)
           : CachedNetworkImage(
               imageUrl: url,
               width: size,
@@ -46,10 +50,12 @@ class AvatarView extends StatelessWidget {
               fadeInDuration: const Duration(milliseconds: 150),
               // Dùng chữ cái đầu thay vì khung trống để danh sách không bị nhấp nháy.
               placeholder: (BuildContext context, String imageUrl) =>
-                  _AvatarInitials(name: name, size: size),
+                  _AvatarInitials(
+                      name: name, size: size, fallbackIcon: fallbackIcon),
               errorWidget:
                   (BuildContext context, String imageUrl, Object error) =>
-                      _AvatarInitials(name: name, size: size),
+                      _AvatarInitials(
+                          name: name, size: size, fallbackIcon: fallbackIcon),
             ),
     );
 
@@ -90,13 +96,25 @@ class AvatarView extends StatelessWidget {
 
 /// Ảnh dự phòng khi chưa có URL hoặc tải ảnh thất bại.
 class _AvatarInitials extends StatelessWidget {
-  const _AvatarInitials({required this.name, required this.size});
+  const _AvatarInitials({
+    required this.name,
+    required this.size,
+    this.fallbackIcon,
+  });
 
   final String name;
   final double size;
+  final IconData? fallbackIcon;
 
   @override
   Widget build(BuildContext context) {
+    if (fallbackIcon != null) {
+      return Icon(
+        fallbackIcon,
+        size: size * 0.5,
+        color: AppColors.primary,
+      );
+    }
     return Text(
       initialsOf(name),
       style: TextStyle(

@@ -7,7 +7,6 @@ import com.meta.junior.entity.User;
 import com.meta.junior.service.UserSearchService;
 import com.meta.junior.service.UserService;
 import io.quarkus.security.Authenticated;
-import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -57,16 +56,23 @@ public class UserController {
             return userService.changePassword(currentUserId, dto);
     }
 
+    /** Chỉ ADMIN được tạo tài khoản trực tiếp (kèm role); người dùng tự đăng ký qua /api/auth/register. */
     @POST
-    @PermitAll
+    @RolesAllowed("ADMIN")
     public Response addUser(UserDTO dto){
             return userService.addUser(dto);
     }
+    /**
+     * ADMIN xoá tài khoản: dùng chung luồng ẩn danh với `/api/admin/users/{id}`
+     * để không xoá cứng (tránh lỗi khoá ngoại) và áp dụng đúng quy tắc
+     * không cho tự xoá mình / xoá ADMIN khác.
+     */
     @DELETE
     @Path("/{id}")
     @RolesAllowed("ADMIN")
     public Response deleteUser(@PathParam("id") UUID id){
-            return userService.deleteUser(id);
+            UUID actorId = UUID.fromString(jwt.getSubject());
+            return userService.anonymizeUser(id, actorId);
     }
 
     @GET

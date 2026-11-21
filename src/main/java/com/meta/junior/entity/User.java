@@ -51,8 +51,29 @@ public class User {
     @Column(name = "is_active")
     private boolean is_active = true;
 
+    /**
+     * Cờ khóa tài khoản do quản trị viên đặt.
+     * Dùng Boolean (wrapper) + default false ở DB vì bảng users đã có dữ liệu cũ;
+     * hàng cũ sẽ nhận giá trị false thay vì NULL gây lỗi khi load.
+     */
+    @Column(name = "is_banned", columnDefinition = "boolean default false not null")
+    @JsonProperty("is_banned")
+    private Boolean is_banned = Boolean.FALSE;
+
     @Column(name = "verification_token")
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String verification_token;
+
+    /**
+     * Token đặt lại mật khẩu và hạn sử dụng (30 phút).
+     * Hai cột mới trên bảng users đã có dữ liệu nên để nullable.
+     */
+    @Column(name = "reset_token")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private String reset_token;
+
+    @Column(name = "reset_token_expiry")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private LocalDateTime reset_token_expiry;
 
 }

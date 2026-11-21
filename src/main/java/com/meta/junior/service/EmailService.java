@@ -20,4 +20,14 @@ public class EmailService {
         String verificationLink = "http://localhost:8080/api/auth/verify?token=" + token;
         LOG.infof("[EmailVerification] Gửi email xác thực tới %s. Mở link: %s", email, verificationLink);
     }
+
+    /**
+     * Gửi email đặt lại mật khẩu. Chưa có SMTP nên ghi link + token ra log giống
+     * luồng xác thực email; client dùng token này cho form đặt lại mật khẩu.
+     */
+    public void sendPasswordResetEmail(String email, String token) {
+        String resetLink = "http://localhost:8080/api/auth/reset-password?token=" + token;
+        LOG.infof("[PasswordReset] Gửi email đặt lại mật khẩu tới %s. Token: %s. Link: %s (hết hạn sau 30 phút)",
+                email, token, resetLink);
+    }
 }

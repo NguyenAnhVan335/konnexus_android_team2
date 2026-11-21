@@ -13,6 +13,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/konexus_app_bar.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/state_views.dart';
 import 'widgets/friend_tile.dart';
 
@@ -21,7 +22,10 @@ import 'widgets/friend_tile.dart';
 /// Dữ liệu lấy từ Friendship API (`/api/friends`) — backend chỉ chấp nhận header
 /// `X-Test-User-Id` khi chạy dev/test; production sẽ trả 403.
 class FriendsPage extends StatefulWidget {
-  const FriendsPage({super.key});
+  const FriendsPage({super.key, this.standalone = false});
+
+  /// `true` khi mở từ route `/friends` (có nút quay lại) thay vì tab chính.
+  final bool standalone;
 
   @override
   State<FriendsPage> createState() => _FriendsPageState();
@@ -103,21 +107,28 @@ class _FriendsPageState extends State<FriendsPage> {
     if (controller == null) {
       return const Scaffold(body: LoadingView());
     }
+    final PreferredSizeWidget appBar = widget.standalone
+        ? const AppPageHeader(title: 'Bạn bè')
+        : KonexusAppBar(
+            title: 'Bạn bè',
+            onAvatarTap: () =>
+                Navigator.of(context).pushNamed(AppRoutes.profile),
+          );
     return Scaffold(
-      appBar: KonexusAppBar(
-        title: 'Bạn bè',
-        onAvatarTap: () => Navigator.of(context).pushNamed(AppRoutes.profile),
-      ),
+      appBar: appBar,
       body: ListenableBuilder(
         listenable: controller,
         builder: (BuildContext context, Widget? _) {
-          if (controller.isLoading && controller.friends.isEmpty) {
-            return const LoadingView(message: 'Đang tải danh sách bạn bè...');
+          if (controller.isLoading &&
+              controller.friends.isEmpty &&
+              controller.received.isEmpty) {
+            return const SkeletonList(kind: SkeletonKind.friend, count: 4);
           }
           if (controller.error != null &&
               controller.friends.isEmpty &&
               controller.received.isEmpty) {
             return RefreshIndicator(
+              color: Theme.of(context).colorScheme.primary,
               onRefresh: () => controller.load(force: true),
               child: ListView(
                 children: <Widget>[
@@ -131,6 +142,7 @@ class _FriendsPageState extends State<FriendsPage> {
             );
           }
           return RefreshIndicator(
+            color: Theme.of(context).colorScheme.primary,
             onRefresh: () => controller.load(force: true),
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),

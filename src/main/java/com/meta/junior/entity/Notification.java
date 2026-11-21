@@ -44,4 +44,13 @@ public class Notification {
 
     @Column(name = "created_at")
     private LocalDateTime created_at;
+
+    /**
+     * Nội dung thông báo hệ thống (nullable).
+     * Dùng columnDefinition TEXT và không đặt nullable=false vì bảng notifications
+     * đã có dữ liệu cũ do Hibernate `update` quản lý schema.
+     */
+    @Column(name = "message", columnDefinition = "TEXT")
+    @JsonProperty("message")
+    private String message;
 }

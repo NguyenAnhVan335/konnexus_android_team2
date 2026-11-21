@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import '../config/api_config.dart';
 import '../core/api/api_client.dart';
-import '../data/mock/mock_seed.dart';
 import '../models/chat_model.dart';
 import '../state/session_controller.dart';
 import '../utils/json_utils.dart';
@@ -17,8 +16,32 @@ abstract class ChatService {
   /// mỗi trang, mới nhất trước — service tự đảo lại theo thứ tự thời gian).
   Future<List<ChatMessage>> fetchMessages(String threadId, {int page = 0});
 
-  Future<ChatMessage> sendMessage(
-      {required String threadId, required String text});
+  Future<ChatMessage> sendMessage({
+    required String threadId,
+    required String text,
+    String? attachmentUrl,
+    String? replyToId,
+  });
+
+  /// Sửa nội dung tin nhắn (backend giới hạn 15 phút, chỉ người gửi).
+  Future<ChatMessage> editMessage({
+    required String threadId,
+    required String messageId,
+    required String content,
+  });
+
+  /// Thu hồi tin nhắn (người gửi, hoặc quản trị viên nhóm với tin người khác).
+  Future<ChatMessage> recallMessage({
+    required String threadId,
+    required String messageId,
+  });
+
+  /// Bật/tắt tắt thông báo hoặc ghim hội thoại cho riêng người dùng hiện tại.
+  Future<void> updateThreadSettings(
+    String threadId, {
+    bool? muted,
+    bool? pinned,
+  });
 
   /// Đánh dấu đã đọc toàn bộ hội thoại (POST `/api/conversations/{id}/read`).
   Future<void> markRead(String threadId);
@@ -37,8 +60,36 @@ abstract class ChatService {
   /// Lắng nghe tin nhắn realtime của một cuộc trò chuyện qua WebSocket.
   Stream<ChatMessage> watchMessages(String threadId);
 
+  /// Lắng nghe sự kiện "đang nhập"/"đã xem" của hội thoại đang mở.
+  Stream<ChatRealtimeEvent> watchEvents(String threadId);
+
+  /// Gửi trạng thái đang nhập (màn hình tự throttle 2 giây/lần).
+  void sendTyping(String threadId);
+
+  /// Gửi xác nhận đã xem tới tin cuối cùng của hội thoại.
+  void sendRead(String threadId, {String? messageId});
+
   /// Đóng kết nối WebSocket realtime (gọi khi rời màn hình chat).
   void closeSocket();
+
+  /// Danh sách thành viên kèm vai trò trong nhóm.
+  Future<List<GroupMember>> fetchMembers(String threadId);
+
+  /// Đổi tên/ảnh của nhóm (chỉ ADMIN nhóm; backend đã phân quyền).
+  Future<void> updateGroup(
+    String threadId, {
+    String? title,
+    String? avatarUrl,
+  });
+
+  /// Thêm thành viên vào nhóm, trả về số người thực sự được thêm.
+  Future<int> addMembers(String threadId, List<String> memberIds);
+
+  /// Xóa thành viên khỏi nhóm (tự rời khi truyền chính mình).
+  Future<void> removeMember(String threadId, String userId);
+
+  /// Đổi vai trò thành viên (`ADMIN` / `MODERATOR` / `MEMBER`).
+  Future<void> changeRole(String threadId, String userId, String role);
 }
 
 /// Implementation thật gọi REST của backend (`/api/conversations`, `/api/messages`).
@@ -50,6 +101,11 @@ class ApiChatService implements ChatService {
 
   ChatSocket? _socket;
   StreamController<ChatMessage>? _incoming;
+
+  /// Sự kiện đang nhập/đã xem dùng chung cho cả phiên (broadcast, không đóng
+  /// theo từng kết nối để `ChatPage` có thể đăng ký trước/sau khi nối socket).
+  final StreamController<ChatRealtimeEvent> _events =
+      StreamController<ChatRealtimeEvent>.broadcast();
   String? _activeThreadId;
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
@@ -83,7 +139,8 @@ class ApiChatService implements ChatService {
   }
 
   @override
-  Future<List<ChatMessage>> fetchMessages(String threadId, {int page = 0}) async {
+  Future<List<ChatMessage>> fetchMessages(String threadId,
+      {int page = 0}) async {
     final dynamic response = await _api.get(
       '/api/messages/$threadId',
       query: <String, String>{'page': '$page', 'size': '$_pageSize'},
@@ -104,9 +161,64 @@ class ApiChatService implements ChatService {
   }
 
   @override
-  Future<ChatMessage> sendMessage(
-      {required String threadId, required String text}) async {
+  Future<List<GroupMember>> fetchMembers(String threadId) async {
+    final dynamic response =
+        await _api.get('/api/conversations/$threadId/members');
+    return asList(ApiClient.unwrap(response))
+        .whereType<Map>()
+        .map((dynamic item) => GroupMember.fromApi(asMap(item)))
+        .where((GroupMember member) => member.userId.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> updateGroup(
+    String threadId, {
+    String? title,
+    String? avatarUrl,
+  }) async {
+    await _api.put(
+      '/api/conversations/$threadId',
+      body: <String, dynamic>{
+        if (title != null) 'title': title,
+        if (avatarUrl != null) 'avatar_url': avatarUrl,
+      },
+    );
+  }
+
+  @override
+  Future<int> addMembers(String threadId, List<String> memberIds) async {
+    final dynamic response = await _api.post(
+      '/api/conversations/$threadId/members',
+      body: <String, dynamic>{'memberIds': memberIds},
+    );
+    final Map<String, dynamic> map = asMap(ApiClient.unwrap(response));
+    return asInt(map['added']);
+  }
+
+  @override
+  Future<void> removeMember(String threadId, String userId) async {
+    await _api.delete('/api/conversations/$threadId/members/$userId');
+  }
+
+  @override
+  Future<void> changeRole(String threadId, String userId, String role) async {
+    await _api.put(
+      '/api/conversations/$threadId/members/$userId/role',
+      body: <String, dynamic>{'role': role.toUpperCase()},
+    );
+  }
+
+  @override
+  Future<ChatMessage> sendMessage({
+    required String threadId,
+    required String text,
+    String? attachmentUrl,
+    String? replyToId,
+  }) async {
     final String content = text.trim();
+    final String? attachment =
+        (attachmentUrl ?? '').trim().isEmpty ? null : attachmentUrl!.trim();
     final ChatSocket? socket = _socket;
     if (socket != null && _activeThreadId == threadId) {
       try {
@@ -114,8 +226,9 @@ class ApiChatService implements ChatService {
         // phòng (kể cả chính mình). Tin nhắn thật sẽ quay lại qua kênh watchMessages.
         socket.add(jsonEncode(<String, dynamic>{
           'type': 'CHAT',
-          'content': content,
-          'attachment_url': null,
+          'content': content.isEmpty ? null : content,
+          'attachment_url': attachment,
+          'reply_to_id': replyToId,
         }));
         return ChatMessage(
           id: 'pending-${DateTime.now().microsecondsSinceEpoch}',
@@ -125,7 +238,9 @@ class ApiChatService implements ChatService {
           isMine: true,
           senderId: _session.userId,
           senderName: _session.user?.displayName,
-          senderAvatarUrl: _session.avatarUrl.isEmpty ? null : _session.avatarUrl,
+          senderAvatarUrl:
+              _session.avatarUrl.isEmpty ? null : _session.avatarUrl,
+          attachmentUrl: attachment,
         );
       } catch (_) {
         // Socket vừa đóng: rơi xuống fallback REST bên dưới.
@@ -137,21 +252,58 @@ class ApiChatService implements ChatService {
       '/api/messages',
       body: <String, dynamic>{
         'conversation_id': threadId,
-        'content': content,
-        'attachment_url': null,
+        'content': content.isEmpty ? null : content,
+        'attachment_url': attachment,
+        'reply_to_id': replyToId,
       },
     );
     final Map<String, dynamic> m = asMap(ApiClient.unwrap(response));
-    return ChatMessage(
-      id: asString(m['id']) ?? 'local-${DateTime.now().microsecondsSinceEpoch}',
+    return ChatMessage.fromApi(m,
+        threadId: threadId, myUserId: _session.userId);
+  }
+
+  @override
+  Future<ChatMessage> editMessage({
+    required String threadId,
+    required String messageId,
+    required String content,
+  }) async {
+    final dynamic response = await _api.put(
+      '/api/messages/$messageId',
+      body: <String, dynamic>{'content': content.trim()},
+    );
+    return ChatMessage.fromApi(
+      asMap(ApiClient.unwrap(response)),
       threadId: threadId,
-      text: content,
-      sentAt: parseApiDate(m['created_at']) ?? DateTime.now(),
-      isMine: true,
-      senderId: asString(m['user_id']) ?? _session.userId,
-      senderName: asString(m['username']),
-      senderAvatarUrl: asString(m['avatar_url']),
-      attachmentUrl: asString(m['attachment_url']),
+      myUserId: _session.userId,
+    );
+  }
+
+  @override
+  Future<ChatMessage> recallMessage({
+    required String threadId,
+    required String messageId,
+  }) async {
+    final dynamic response = await _api.delete('/api/messages/$messageId');
+    return ChatMessage.fromApi(
+      asMap(ApiClient.unwrap(response)),
+      threadId: threadId,
+      myUserId: _session.userId,
+    );
+  }
+
+  @override
+  Future<void> updateThreadSettings(
+    String threadId, {
+    bool? muted,
+    bool? pinned,
+  }) async {
+    await _api.put(
+      '/api/conversations/$threadId/settings',
+      body: <String, dynamic>{
+        if (muted != null) 'muted': muted,
+        if (pinned != null) 'pinned': pinned,
+      },
     );
   }
 
@@ -175,6 +327,38 @@ class ApiChatService implements ChatService {
     socket?.close();
     _incoming?.close();
     _incoming = null;
+  }
+
+  @override
+  Stream<ChatRealtimeEvent> watchEvents(String threadId) {
+    return _events.stream
+        .where((ChatRealtimeEvent event) => event.threadId == threadId);
+  }
+
+  @override
+  void sendTyping(String threadId) {
+    _sendRealtime(threadId, <String, dynamic>{'type': 'TYPING'});
+  }
+
+  @override
+  void sendRead(String threadId, {String? messageId}) {
+    _sendRealtime(threadId, <String, dynamic>{
+      'type': 'READ',
+      if (messageId != null && messageId.isNotEmpty) 'message_id': messageId,
+    });
+  }
+
+  /// Chỉ gửi khi đang mở đúng hội thoại và socket còn sống.
+  void _sendRealtime(String threadId, Map<String, dynamic> payload) {
+    final ChatSocket? socket = _socket;
+    if (socket == null || _activeThreadId != threadId) {
+      return;
+    }
+    try {
+      socket.add(jsonEncode(payload));
+    } catch (_) {
+      // Socket đang đóng: trạng thái gõ/đã đọc sẽ được gửi lại ở lần sau.
+    }
   }
 
   Future<void> _connect(String threadId) async {
@@ -255,8 +439,15 @@ class ApiChatService implements ChatService {
     controller.addError(error);
   }
 
+  void _emitEvent(ChatRealtimeEvent event) {
+    if (_events.isClosed) {
+      return;
+    }
+    _events.add(event);
+  }
+
   void _handleIncoming(String threadId, dynamic data) {
-    if (data is! String || _incoming == null) {
+    if (data is! String) {
       return;
     }
     final Map<String, dynamic> json;
@@ -267,7 +458,37 @@ class ApiChatService implements ChatService {
     } on TypeError {
       return;
     }
-    if (asString(json['type'])?.toUpperCase() != 'CHAT') {
+    final String type = (asString(json['type']) ?? '').toUpperCase();
+    if (type == 'TYPING') {
+      _emitEvent(ChatRealtimeEvent(
+        type: ChatRealtimeType.typing,
+        threadId: threadId,
+        userId: asString(json['senderId']) ?? asString(json['sender_id']),
+      ));
+      return;
+    }
+    if (type == 'READ') {
+      _emitEvent(ChatRealtimeEvent(
+        type: ChatRealtimeType.read,
+        threadId: threadId,
+        userId: asString(json['userId']) ?? asString(json['user_id']),
+        messageId: asString(json['message_id']),
+      ));
+      return;
+    }
+    if (type == 'UPDATE') {
+      _emitEvent(ChatRealtimeEvent(
+        type: ChatRealtimeType.updated,
+        threadId: threadId,
+        message: ChatMessage.fromApi(
+          json,
+          threadId: threadId,
+          myUserId: _session.userId,
+        ),
+      ));
+      return;
+    }
+    if (type != 'CHAT' || _incoming == null) {
       return;
     }
     _emit(ChatMessage.fromApi(
@@ -287,7 +508,8 @@ class ApiChatService implements ChatService {
         _threadFromJson(asMap(ApiClient.unwrap(response)));
     // Backend có thể trả thiếu title với dữ liệu cũ: dùng tên người dùng FE đã
     // biết để danh sách không hiện "Cuộc trò chuyện".
-    if (thread.participantName.isEmpty || thread.participantName == 'Cuộc trò chuyện') {
+    if (thread.participantName.isEmpty ||
+        thread.participantName == 'Cuộc trò chuyện') {
       return ChatThread(
         id: thread.id,
         participantId: userId,
@@ -321,123 +543,5 @@ class ApiChatService implements ChatService {
       },
     );
     return _threadFromJson(asMap(ApiClient.unwrap(response)));
-  }
-}
-
-/// Implementation tạm thời dùng dữ liệu mẫu (không còn dùng ở production).
-class MockChatService implements ChatService {
-  MockChatService()
-      : _threads = MockSeed.chatThreads(),
-        _messages = MockSeed.messagesByThread();
-
-  final List<ChatThread> _threads;
-  final Map<String, List<ChatMessage>> _messages;
-
-  @override
-  Future<List<ChatThread>> fetchThreads() async {
-    final List<ChatThread> threads = List<ChatThread>.from(_threads);
-    threads.sort((ChatThread a, ChatThread b) =>
-        b.lastMessageAt.compareTo(a.lastMessageAt));
-    return threads;
-  }
-
-  @override
-  Future<List<ChatMessage>> fetchMessages(String threadId,
-      {int page = 0}) async {
-    final List<ChatMessage> messages = List<ChatMessage>.from(
-      _messages[threadId] ?? const <ChatMessage>[],
-    );
-    messages
-        .sort((ChatMessage a, ChatMessage b) => a.sentAt.compareTo(b.sentAt));
-    return messages;
-  }
-
-  @override
-  Future<void> markRead(String threadId) async {
-    final int index =
-        _threads.indexWhere((ChatThread item) => item.id == threadId);
-    if (index == -1 || _threads[index].unreadCount == 0) {
-      return;
-    }
-    _threads[index] = _threads[index].copyWith(unreadCount: 0);
-  }
-
-  @override
-  Future<ChatMessage> sendMessage(
-      {required String threadId, required String text}) async {
-    final ChatMessage message = ChatMessage(
-      id: 'local-${DateTime.now().microsecondsSinceEpoch}',
-      threadId: threadId,
-      text: text.trim(),
-      sentAt: DateTime.now(),
-      isMine: true,
-      senderId: 'me',
-      senderName: 'Bạn',
-    );
-    _messages.putIfAbsent(threadId, () => <ChatMessage>[]).add(message);
-    _updateThread(threadId, text.trim());
-    return message;
-  }
-
-  @override
-  Future<ChatThread> ensureDirect(
-      {required String userId, required String name, String? avatarUrl}) async {
-    for (final ChatThread thread in _threads) {
-      if (thread.participantId == userId) {
-        return thread;
-      }
-    }
-    final ChatThread thread = ChatThread(
-      id: 'thread-$userId',
-      participantId: userId,
-      participantName: name,
-      lastMessage: 'Bắt đầu cuộc trò chuyện',
-      lastMessageAt: DateTime.now(),
-      avatarUrl: avatarUrl,
-    );
-    _threads.add(thread);
-    _messages[thread.id] = <ChatMessage>[];
-    return thread;
-  }
-
-  @override
-  Future<ChatThread> createGroup({
-    required String title,
-    required List<String> memberIds,
-    String? avatarUrl,
-  }) async {
-    final ChatThread thread = ChatThread(
-      id: 'group-${DateTime.now().microsecondsSinceEpoch}',
-      participantId: '',
-      participantName: title,
-      lastMessage: 'Nhóm đã được tạo',
-      lastMessageAt: DateTime.now(),
-      avatarUrl: avatarUrl,
-      isGroup: true,
-      memberCount: memberIds.length + 1,
-    );
-    _threads.add(thread);
-    _messages[thread.id] = <ChatMessage>[];
-    return thread;
-  }
-
-  @override
-  Stream<ChatMessage> watchMessages(String threadId) {
-    return const Stream<ChatMessage>.empty();
-  }
-
-  @override
-  void closeSocket() {}
-
-  void _updateThread(String threadId, String lastMessage) {
-    final int index =
-        _threads.indexWhere((ChatThread item) => item.id == threadId);
-    if (index == -1) {
-      return;
-    }
-    _threads[index] = _threads[index].copyWith(
-      lastMessage: lastMessage,
-      lastMessageAt: DateTime.now(),
-    );
   }
 }

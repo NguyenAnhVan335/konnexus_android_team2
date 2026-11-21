@@ -12,6 +12,7 @@ class NotificationItem {
     required this.kind,
     this.isRead = false,
     this.postId,
+    this.message,
   });
 
   final String id;
@@ -22,6 +23,12 @@ class NotificationItem {
   final bool isRead;
   final String? postId;
 
+  /// Nội dung tuỳ biến của thông báo SYSTEM (backend `Notification.message`).
+  final String? message;
+
+  /// Chỉ điều hướng tới bài viết khi backend thật sự trả `post_id`.
+  bool get hasPostTarget => (postId ?? '').trim().isNotEmpty;
+
   NotificationItem copyWith({bool? isRead}) {
     return NotificationItem(
       id: id,
@@ -31,21 +38,24 @@ class NotificationItem {
       kind: kind,
       isRead: isRead ?? this.isRead,
       postId: postId,
+      message: message,
     );
   }
 
   /// Ánh xạ từ entity `Notification` của backend (`/api/v1/notifications`).
   factory NotificationItem.fromApi(Map<String, dynamic> json) {
     final String type = (asString(json['type']) ?? '').toUpperCase();
+    final String? message = asString(json['message']);
     return NotificationItem(
       id: asString(json['id']) ?? '',
       title: _titleFor(type),
-      body: _bodyFor(type),
+      body: _bodyFor(type, message),
       createdAt: parseApiDate(json['created_at']) ?? DateTime.now(),
       kind: _kindFor(type),
       isRead: asBool(json['is_read'],
           fallback: asBool(json['_read'], fallback: asBool(json['read']))),
       postId: asString(json['post_id']),
+      message: message,
     );
   }
 
@@ -73,12 +83,20 @@ class NotificationItem {
         return 'Phản hồi bình luận';
       case 'FRIEND_REQUEST':
         return 'Lời mời kết bạn';
+      case 'SYSTEM':
+        return 'Thông báo hệ thống';
       default:
         return 'Thông báo';
     }
   }
 
-  static String _bodyFor(String type) {
+  /// Nội dung hiển thị: ưu tiên `message` backend trả (thông báo SYSTEM),
+  /// sau đó mới tới câu mặc định theo loại.
+  static String _bodyFor(String type, String? message) {
+    final String custom = (message ?? '').trim();
+    if (custom.isNotEmpty) {
+      return custom;
+    }
     switch (type) {
       case 'LIKE_POST':
         return 'Có người vừa bày tỏ cảm xúc với bài viết của bạn.';
@@ -93,4 +111,3 @@ class NotificationItem {
     }
   }
 }
-

@@ -2,7 +2,10 @@ package com.meta.junior.service;
 
 
 import com.meta.junior.common.GroupRole;
+import com.meta.junior.dto.PageResponseDTO;
+import com.meta.junior.dto.admin.AdminRoomDTO;
 import com.meta.junior.dto.chat.conversation.ConversationSummaryDTO;
+import com.meta.junior.dto.chat.conversation.ConversationSettingsDTO;
 import com.meta.junior.dto.chat.conversation.UpdateConvDTO;
 import com.meta.junior.entity.Conversation;
 import com.meta.junior.entity.Message;
@@ -10,10 +13,13 @@ import com.meta.junior.entity.Participant;
 import com.meta.junior.entity.User;
 import com.meta.junior.exception.ApiException;
 import com.meta.junior.repository.ConversationRepo;
+import com.meta.junior.repository.FriendshipRepo;
 import com.meta.junior.repository.MessageReadRepo;
 import com.meta.junior.repository.MessageRepo;
 import com.meta.junior.repository.ParticipantRepo;
 import com.meta.junior.repository.UserRepo;
+import io.quarkus.hibernate.orm.panache.PanacheQuery;
+import io.quarkus.panache.common.Page;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -22,10 +28,13 @@ import jakarta.ws.rs.core.Response;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -44,11 +53,53 @@ public class ConversationService {
     @Inject
     UserRepo userRepo;
 
+    @Inject
+    FriendshipRepo friendshipRepo;
+
+    @Inject
+    SystemMessageService systemMessageService;
+
+    /** Giới hạn thành viên của một nhóm chat (tính cả người tạo). */
+    private static final int MAX_GROUP_MEMBERS = 50;
+
+    /** Thông điệp dùng chung với {@link ParticipantService} khi thêm người lạ. */
+    private static final String FRIENDS_ONLY_MESSAGE = "Chỉ có thể thêm bạn bè vào nhóm.";
+
     @Transactional
-    public ConversationSummaryDTO createGroupChat(UUID creator_id, String title, List<UUID> member_id, String avatar_url){
+    public ConversationSummaryDTO createGroupChat(UUID creator_id, String title, List<UUID> member_id,
+                                                 String avatar_url, boolean systemAdmin){
         if (title == null || title.isBlank()) {
             throw new ApiException(400, "Tên nhóm không được để trống");
         }
+        // Chuẩn hoá danh sách mời: bỏ null, bỏ trùng và bỏ chính người tạo.
+        List<UUID> invited = new ArrayList<>();
+        Set<UUID> added = new HashSet<>();
+        added.add(creator_id);
+        if (member_id != null) {
+            for (UUID memberId : member_id) {
+                if (memberId == null || !added.add(memberId)) {
+                    continue;
+                }
+                invited.add(memberId);
+            }
+        }
+        if (invited.size() + 1 > MAX_GROUP_MEMBERS) {
+            throw new ApiException(400, "Nhóm chỉ được tối đa " + MAX_GROUP_MEMBERS + " thành viên");
+        }
+        for (UUID memberId : invited) {
+            if (userRepo.findById(memberId) == null) {
+                throw new ApiException(404, "Không tìm thấy người dùng " + memberId);
+            }
+        }
+        // Chỉ bạn bè đã ACCEPTED mới được thêm vào nhóm; ADMIN hệ thống không bị giới hạn.
+        if (!systemAdmin) {
+            for (UUID memberId : invited) {
+                if (!friendshipRepo.areFriends(creator_id, memberId)) {
+                    throw new ApiException(400, FRIENDS_ONLY_MESSAGE);
+                }
+            }
+        }
+
         //Init and save group
         Conversation conversation = new Conversation();
         conversation.setConversation_type("GROUP");
@@ -62,21 +113,14 @@ public class ConversationService {
         //Create participant list
         List<Participant> participants = new ArrayList<>();
         participants.add(new Participant(GroupRole.ADMIN, creator_id, conversation.getId(), now));
-        Set<UUID> added = new HashSet<>();
-        added.add(creator_id);
-        if (member_id != null) {
-            for (UUID memberId : member_id) {
-                // Bỏ qua null và trùng lặp (kể cả trùng người tạo).
-                if (memberId == null || !added.add(memberId)) {
-                    continue;
-                }
-                if (userRepo.findById(memberId) == null) {
-                    throw new ApiException(404, "Không tìm thấy người dùng " + memberId);
-                }
-                participants.add(new Participant(GroupRole.MEMBER, memberId, conversation.getId(), now));
-            }
+        for (UUID memberId : invited) {
+            participants.add(new Participant(GroupRole.MEMBER, memberId, conversation.getId(), now));
         }
         participantRepo.persist(participants);
+
+        String creatorName = usernameOf(creator_id);
+        systemMessageService.post(conversation.getId(), creator_id,
+                creatorName + " đã tạo nhóm \"" + conversation.getTitle() + "\"");
 
         return buildSummaries(List.of(conversation), creator_id).get(0);
     }
@@ -106,6 +150,7 @@ public class ConversationService {
         Map<UUID, Long> unreadCounts = messageRepo.countUnreadByConversation(ids, viewerId);
         Map<UUID, Long> memberCounts = participantRepo.countMembersByConversation(ids);
         Map<UUID, User> otherUsers = participantRepo.findOtherUsers(ids, viewerId);
+        Map<UUID, Participant> viewerParticipants = participantRepo.findByViewer(ids, viewerId);
 
         List<ConversationSummaryDTO> result = new ArrayList<>(conversations.size());
         for (Conversation conversation : conversations) {
@@ -118,15 +163,25 @@ public class ConversationService {
             dto.member_count = memberCounts.getOrDefault(conversation.getId(), 0L);
             dto.unread_count = unreadCounts.getOrDefault(conversation.getId(), 0L);
 
+            Participant viewer = viewerParticipants.get(conversation.getId());
+            dto.muted = viewer != null && Boolean.TRUE.equals(viewer.getMuted());
+            dto.pinned = viewer != null && Boolean.TRUE.equals(viewer.getPinned());
+
             Message last = lastMessages.get(conversation.getId());
             if (last != null) {
                 dto.last_message_at = last.getCreated_at();
                 dto.last_message_sender_id = last.getUser_id();
-                String content = last.getContent();
-                if ((content == null || content.isBlank()) && last.getAttachment_url() != null) {
-                    dto.last_message = "[Hình ảnh]";
+                dto.last_message_type = last.getMessage_type();
+                if (Boolean.TRUE.equals(last.getIs_recalled())) {
+                    // Tin thu hồi không lộ nội dung cũ trong danh sách hội thoại.
+                    dto.last_message = "Tin nhắn đã thu hồi";
                 } else {
-                    dto.last_message = content;
+                    String content = last.getContent();
+                    if ((content == null || content.isBlank()) && last.getAttachment_url() != null) {
+                        dto.last_message = "[Hình ảnh]";
+                    } else {
+                        dto.last_message = content;
+                    }
                 }
             }
 
@@ -144,8 +199,33 @@ public class ConversationService {
             result.add(dto);
         }
 
-        result.sort(Comparator.comparing(ConversationService::activityTime).reversed());
+        result.sort(Comparator
+                .comparingInt((ConversationSummaryDTO dto) ->
+                        Boolean.TRUE.equals(dto.pinned) ? 0 : 1)
+                .thenComparing(ConversationService::activityTime, Comparator.reverseOrder()));
         return result;
+    }
+
+    /**
+     * Bật/tắt tắt thông báo hoặc ghim hội thoại cho riêng người dùng hiện tại.
+     * Field null trong DTO giữ nguyên giá trị cũ.
+     */
+    @Transactional
+    public Map<String, Object> updateSettings(UUID conversationId, UUID userId,
+                                              ConversationSettingsDTO dto) {
+        if (dto == null) {
+            throw new ApiException(400, "Dữ liệu cài đặt không hợp lệ");
+        }
+        requireMember(conversationId, userId);
+        long updated = participantRepo.updateSettings(conversationId, userId, dto.muted, dto.pinned);
+        if (updated == 0 && dto.muted == null && dto.pinned == null) {
+            throw new ApiException(400, "Không có cài đặt nào cần cập nhật");
+        }
+        Participant participant = participantRepo.findOne(conversationId, userId);
+        return Map.of(
+                "message", "ok",
+                "muted", participant != null && Boolean.TRUE.equals(participant.getMuted()),
+                "pinned", participant != null && Boolean.TRUE.equals(participant.getPinned()));
     }
 
     /** Thời điểm hoạt động gần nhất: tin cuối, chưa có tin thì lúc tạo hội thoại. */
@@ -196,9 +276,32 @@ public class ConversationService {
     @Transactional
     public Response updateConv(UUID conversationId, UpdateConvDTO dto, UUID actorId, boolean systemAdmin) {
         requireGroupAdmin(conversationId, actorId, systemAdmin);
-        long updated = conversationRepo.updateConv(conversationId, dto);
+        if (dto == null) {
+            throw new ApiException(400, "Dữ liệu cập nhật không hợp lệ");
+        }
+        Conversation conversation = conversationRepo.findByIdOptional(conversationId)
+                .orElseThrow(() -> new ApiException(404, "Không tìm thấy hội thoại"));
+        // Chỉ đổi field được gửi lên; không ghi đè tên/ảnh còn lại bằng null.
+        String title = dto.title == null ? conversation.getTitle() : dto.title.trim();
+        if (title == null || title.isEmpty()) {
+            throw new ApiException(400, "Tên nhóm không được để trống");
+        }
+        String avatarUrl = dto.avatar_url == null
+                ? conversation.getAvatar_url()
+                : dto.avatar_url.trim();
+        boolean titleChanged = !Objects.equals(title, conversation.getTitle());
+        boolean avatarChanged = !Objects.equals(avatarUrl, conversation.getAvatar_url());
+        long updated = conversationRepo.updateConv(conversationId, title, avatarUrl);
         if (updated == 0) {
             throw new ApiException(404, "Không tìm thấy hội thoại");
+        }
+        if (titleChanged) {
+            systemMessageService.post(conversationId, actorId,
+                    usernameOf(actorId) + " đã đổi tên nhóm thành \"" + title + "\"");
+        }
+        if (avatarChanged) {
+            systemMessageService.post(conversationId, actorId,
+                    usernameOf(actorId) + " đã đổi ảnh nhóm");
         }
         return Response.ok(Map.of("message", "ok")).build();
     }
@@ -245,10 +348,80 @@ public class ConversationService {
         return conversationRepo.listAll();
     }
 
+    /**
+     * Danh sách phòng chat cho trang quản trị, kèm số thành viên/tin nhắn và
+     * thời điểm tin cuối. Phân trang ở server; số liệu lấy bằng query group by
+     * theo danh sách id của đúng trang hiện tại (tránh N+1).
+     */
+    @Transactional
+    public PageResponseDTO<AdminRoomDTO> getAdminRooms(String keyword, int page, int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = size <= 0 ? 20 : Math.min(size, 100);
+
+        StringBuilder hql = new StringBuilder("1 = 1");
+        Map<String, Object> params = new HashMap<>();
+        if (keyword != null && !keyword.isBlank()) {
+            hql.append(" and lower(title) like :keyword");
+            params.put("keyword", "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%");
+        }
+        hql.append(" order by created_at desc");
+
+        PanacheQuery<Conversation> query = conversationRepo.find(hql.toString(), params);
+        long total = query.count();
+        List<Conversation> rooms = query.page(Page.of(safePage, safeSize)).list();
+
+        List<UUID> roomIds = rooms.stream().map(Conversation::getId).toList();
+        Map<UUID, Long> memberCounts = participantRepo.countMembersByConversation(roomIds);
+        Map<UUID, Long> messageCounts = new HashMap<>();
+        Map<UUID, LocalDateTime> lastMessageAt = new HashMap<>();
+        if (!roomIds.isEmpty()) {
+            List<Object[]> rows = messageRepo.getEntityManager()
+                    .createQuery("select m.conversation_id, count(m), max(m.created_at) from Message m "
+                            + "where m.conversation_id in :ids group by m.conversation_id", Object[].class)
+                    .setParameter("ids", roomIds)
+                    .getResultList();
+            for (Object[] row : rows) {
+                UUID roomId = (UUID) row[0];
+                messageCounts.put(roomId, ((Number) row[1]).longValue());
+                if (row[2] instanceof LocalDateTime last) {
+                    lastMessageAt.put(roomId, last);
+                }
+            }
+        }
+
+        List<AdminRoomDTO> items = new ArrayList<>(rooms.size());
+        for (Conversation room : rooms) {
+            items.add(new AdminRoomDTO(
+                    room.getId(),
+                    room.getConversation_type(),
+                    room.getTitle(),
+                    room.getAvatar_url(),
+                    room.getCreated_by(),
+                    room.getCreated_at(),
+                    memberCounts.getOrDefault(room.getId(), 0L),
+                    messageCounts.getOrDefault(room.getId(), 0L),
+                    lastMessageAt.get(room.getId())));
+        }
+
+        int totalPages = total == 0 ? 0 : (int) ((total + safeSize - 1) / safeSize);
+        return PageResponseDTO.of(items, safePage, safeSize, total, totalPages);
+    }
+
     private void requireMember(UUID conversationId, UUID userId) {
         if (!participantRepo.isMember(conversationId, userId)) {
             throw new ApiException(403, "Bạn không phải thành viên của hội thoại này");
         }
+    }
+
+    /** Tên hiển thị của người dùng; fallback khi không tìm thấy. */
+    private String usernameOf(UUID userId) {
+        if (userId == null) {
+            return "Thành viên";
+        }
+        User user = userRepo.findById(userId);
+        return user == null || user.getUsername() == null
+                ? "Thành viên"
+                : user.getUsername();
     }
 
     private void requireGroupAdmin(UUID conversationId, UUID actorId, boolean systemAdmin) {

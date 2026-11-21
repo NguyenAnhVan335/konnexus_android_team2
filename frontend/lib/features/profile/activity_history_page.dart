@@ -74,6 +74,7 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
     return Scaffold(
       appBar: const AppPageHeader(title: 'Lịch sử hoạt động'),
       body: RefreshIndicator(
+        color: Theme.of(context).colorScheme.primary,
         onRefresh: _load,
         child: _buildBody(),
       ),

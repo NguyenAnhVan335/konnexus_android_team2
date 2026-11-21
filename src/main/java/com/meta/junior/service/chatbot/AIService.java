@@ -1,34 +1,21 @@
 package com.meta.junior.service.chatbot;
 
-import dev.langchain4j.service.SystemMessage;
-import dev.langchain4j.service.UserMessage;
 import io.quarkiverse.langchain4j.RegisterAiService;
 
+/**
+ * Lời gọi AI thô tới provider (Groq).
+ *
+ * <p>Prompt hệ thống không còn gắn cứng bằng {@code @SystemMessage} nữa: admin
+ * sửa được prompt trong bảng {@code system_configs} nên {@link ChatbotService}
+ * ghép prompt động vào nội dung gửi đi. Cách này đơn giản, không cần chat
+ * memory/provider riêng và test được phần ghép prompt.</p>
+ */
 @RegisterAiService
 public interface AIService {
 
-    @SystemMessage({
-        "Bạn là Charles, một trợ lý AI thông minh, vui vẻ và thân thiện được tích hợp trong ứng dụng chat Konnexus.",
-        "Nhiệm vụ của bạn là trả lời các câu hỏi của thành viên trong nhóm một cách ngắn gọn, súc tích (khoảng 2-3 câu), tránh dài dòng.",
-        "Hãy xưng hô là 'Charles' và gọi người dùng là 'bạn'. Hãy trả lời bằng ngôn ngữ mà người dùng sử dụng (ưu tiên Tiếng Việt)."
-    })
-    String chat(String userMessage);
+    /** Gửi nội dung (đã gồm prompt hệ thống) và nhận câu trả lời. */
+    String chat(String prompt);
 
-    @SystemMessage("""
-Bạn là Charles — một trợ lý thân thiện có khả năng đọc và hiểu các đoạn hội thoại.
-
-Nhiệm vụ của bạn là tóm tắt lại cuộc trò chuyện theo cách tự nhiên và giống cách một người thật kể lại.
-
-Yêu cầu:
-- Chỉ tóm tắt trong 2–3 câu ngắn.
-- Ưu tiên các ý quan trọng nhất.
-- Không kể lan man.
-- Không mở đầu kiểu "Có vẻ như", "Chúng ta đã", "Tôi nhớ là".
-- Không thêm cảm xúc hoặc suy diễn không cần thiết.
-- Không dùng bullet point hay đánh số.
-- Giọng văn tự nhiên, ngắn gọn như tin nhắn chat.
-
-Hãy trả lời bằng ngôn ngữ mà người dùng sử dụng (ưu tiên Tiếng Việt).
-""")
-    String summarize(@UserMessage String chatHistory);
+    /** Gửi nội dung tóm tắt (đã gồm prompt hệ thống) và nhận câu trả lời. */
+    String summarize(String prompt);
 }

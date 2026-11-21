@@ -2,6 +2,7 @@ package com.meta.junior.controller;
 import com.meta.junior.common.SystemRole;
 import com.meta.junior.dto.chat.conversation.AddMemberRequestDTO;
 import com.meta.junior.dto.chat.conversation.ConversationSummaryDTO;
+import com.meta.junior.dto.chat.conversation.ConversationSettingsDTO;
 import com.meta.junior.dto.chat.conversation.CreateGroupRequestDTO;
 import com.meta.junior.dto.chat.conversation.MemberResponseDTO;
 import com.meta.junior.dto.chat.conversation.UpdateConvDTO;
@@ -39,7 +40,8 @@ public class ConversationController {
     public Response createGroupChat(CreateGroupRequestDTO dto){
         UUID creator_id = UUID.fromString(jwt.getSubject());
         ConversationSummaryDTO summary =
-                conversationService.createGroupChat(creator_id, dto.title, dto.memberIds, dto.avatar_url);
+                conversationService.createGroupChat(creator_id, dto.title, dto.memberIds, dto.avatar_url,
+                        isSystemAdmin());
         return Response.ok(summary).build();
     }
     @GET
@@ -84,6 +86,16 @@ public class ConversationController {
         UUID myId = UUID.fromString(jwt.getSubject());
         conversationService.markRead(conversationId, myId);
         return Response.ok(Map.of("message", "ok")).build();
+    }
+
+    /** Bật/tắt thông báo hoặc ghim hội thoại cho riêng người dùng hiện tại. */
+    @PUT
+    @Path("/{id}/settings")
+    @Authenticated
+    public Response updateSettings(@PathParam("id") UUID conversationId,
+                                   ConversationSettingsDTO dto){
+        UUID myId = UUID.fromString(jwt.getSubject());
+        return Response.ok(conversationService.updateSettings(conversationId, myId, dto)).build();
     }
 
     @PUT

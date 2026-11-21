@@ -2,16 +2,23 @@ import 'package:flutter/material.dart';
 
 import '../features/auth/login_page.dart';
 import '../features/auth/register_page.dart';
+import '../features/auth/forgot_password_page.dart';
+import '../features/auth/reset_password_page.dart';
 import '../features/admin/admin_shell.dart';
+import '../features/friends/friends_page.dart';
 import '../features/messages/chat_page.dart';
+import '../features/messages/chat_info_page.dart';
 import '../features/messages/create_group_page.dart';
+import '../features/messages/group_info_page.dart';
 import '../features/notifications/notifications_page.dart';
 import '../features/post/post_composer_page.dart';
 import '../features/post/post_detail_page.dart';
 import '../features/profile/activity_history_page.dart';
+import '../features/profile/blocked_users_page.dart';
 import '../features/profile/change_password_page.dart';
 import '../features/profile/edit_profile_page.dart';
 import '../features/profile/profile_page.dart';
+import '../features/profile/saved_posts_page.dart';
 import '../features/profile/settings_page.dart';
 import '../features/search/search_page.dart';
 import 'app_arguments.dart';
@@ -28,8 +35,14 @@ class AppRouter {
         return _page(const LoginPage(), settings);
       case AppRoutes.register:
         return _page(const RegisterPage(), settings);
+      case AppRoutes.forgotPassword:
+        return _page(const ForgotPasswordPage(), settings);
+      case AppRoutes.resetPassword:
+        return _page(const ResetPasswordPage(), settings);
       case AppRoutes.search:
         return _page(const SearchPage(), settings);
+      case AppRoutes.friends:
+        return _page(const FriendsPage(standalone: true), settings);
       case AppRoutes.notifications:
         return _page(const NotificationsPage(), settings);
       case AppRoutes.editProfile:
@@ -38,6 +51,10 @@ class AppRouter {
         return _page(const ChangePasswordPage(), settings);
       case AppRoutes.activityHistory:
         return _page(const ActivityHistoryPage(), settings);
+      case AppRoutes.savedPosts:
+        return _page(const SavedPostsPage(), settings);
+      case AppRoutes.blockedUsers:
+        return _page(const BlockedUsersPage(), settings);
       case AppRoutes.settings:
         return _page(const SettingsPage(), settings);
       case AppRoutes.postComposer:
@@ -67,6 +84,24 @@ class AppRouter {
         );
       case AppRoutes.createGroup:
         return _page(const CreateGroupPage(), settings);
+      case AppRoutes.chatInfo:
+        if (args is ChatArgs) {
+          return _page(ChatInfoPage(args: args), settings);
+        }
+        return _page(
+          const _RouteErrorPage(
+              message: 'Không mở được thông tin đoạn chat: thiếu dữ liệu.'),
+          settings,
+        );
+      case AppRoutes.groupInfo:
+        if (args is ChatArgs) {
+          return _page(GroupInfoPage(args: args), settings);
+        }
+        return _page(
+          const _RouteErrorPage(
+              message: 'Không mở được thông tin nhóm: thiếu dữ liệu.'),
+          settings,
+        );
       case AppRoutes.admin:
         return _page(const AdminShell(), settings);
       case AppRoutes.profile:

@@ -38,16 +38,17 @@ gồm hai phần nằm trong cùng repository:
 
 | Nhóm | Chức năng |
 |---|---|
-| **Xác thực** | Đăng ký (kèm xác thực email), đăng nhập JWT, khôi phục phiên, đăng xuất, đổi mật khẩu (kiểm tra mật khẩu hiện tại) |
-| **Bài viết** | Bảng tin phân trang + kéo làm mới, Khám phá (trending theo 7/30/365 ngày), tạo/sửa/xoá mềm, quyền riêng tư `PUBLIC` / `FRIENDS` / `PRIVATE`, media upload qua Cloudinary, hashtag, chia sẻ bài |
+| **Xác thực** | Đăng ký (kèm xác thực email), đăng nhập JWT, khôi phục phiên, đăng xuất, đổi mật khẩu (kiểm tra mật khẩu hiện tại), quên mật khẩu (token dùng một lần, hạn 30 phút, gửi qua email/log) |
+| **Bài viết** | Bảng tin phân trang + kéo làm mới, Khám phá (trending theo 7/30/365 ngày), tạo/sửa/xoá mềm, quyền riêng tư `PUBLIC` / `FRIENDS` / `PRIVATE`, media upload qua Cloudinary, hashtag, chia sẻ bài, **lưu bài viết (bookmark)** + màn "Bài viết đã lưu" |
 | **Tương tác** | 6 loại cảm xúc (`LIKE`, `LOVE`, `HAHA`, `WOW`, `SAD`, `ANGRY`), bình luận + trả lời dạng cây, cảm xúc cho bình luận |
-| **Bạn bè** | Tìm kiếm người dùng, gửi/nhận lời mời, chấp nhận/từ chối/huỷ, bỏ kết bạn, trạng thái quan hệ |
-| **Tin nhắn** | Chat 1-1 và chat nhóm, **realtime qua WebSocket**, trạng thái đang nhập (typing), đã đọc (read receipt), gửi ảnh/tệp, tạo nhóm; badge số chưa đọc + thông báo tin mới trong app (poll 6 giây) |
-| **Chatbot "Charles"** | Trả lời tự động khi được tag `@charles` trong hội thoại (Groq — `openai/gpt-oss-120b`, đổi được qua `GROQ_MODEL`) |
-| **Thông báo** | Danh sách thông báo, badge số chưa đọc, đánh dấu đã đọc, xoá thông báo |
+| **Kiểm duyệt & báo cáo** | Người dùng báo cáo bài viết/bình luận từ menu "..." (lý do mẫu + mô tả, tổng ≤ 500 ký tự), chống báo cáo trùng còn chờ xử lý; admin gỡ nội dung, khóa tác giả hoặc bỏ qua báo cáo |
+| **Bạn bè** | Tìm kiếm người dùng, gửi/nhận lời mời, chấp nhận/từ chối/huỷ, bỏ kết bạn, trạng thái quan hệ, **chặn/bỏ chặn người dùng** (chặn cũng huỷ kết bạn; ẩn khỏi tìm kiếm/feed của nhau và không cho nhắn tin) |
+| **Tin nhắn** | Chat 1-1 và chat nhóm, **realtime qua WebSocket**, trạng thái đang nhập (typing), đã đọc (read receipt ở chat 1-1), gửi ảnh trong chat (bấm xem toàn màn hình), tạo nhóm + **thông tin nhóm** (thành viên/vai trò/online, đổi tên/ảnh, thêm thành viên từ bạn bè, kick/đổi quyền, rời nhóm, tự chuyển quyền ADMIN), **tin hệ thống** cho thao tác nhóm, **phân cách ngày** + gom tin theo người gửi, trạng thái đang gửi/gửi lỗi (chạm để gửi lại), nút cuộn xuống khi có tin mới; **trả lời tin nhắn, sửa trong 15 phút, thu hồi (quản trị nhóm thu hồi được tin người khác)**, **tắt thông báo/ghim hội thoại**; badge số chưa đọc + thông báo tin mới trong app (poll 6 giây) |
+| **Chatbot "Charles"** | Trả lời tự động khi được tag `@charles` trong hội thoại (Groq — `openai/gpt-oss-120b`, đổi được qua `GROQ_MODEL` hoặc cấu hình quản trị + restart), prompt hệ thống và giới hạn số lượt/giờ mỗi người dùng cấu hình từ trang admin |
+| **Thông báo** | Danh sách thông báo, badge số chưa đọc, đánh dấu đã đọc, xoá thông báo; thông báo hệ thống (`SYSTEM`) hiển thị nội dung tuỳ biến và không điều hướng khi thiếu `post_id` |
 | **Hồ sơ** | Trang cá nhân (mình/người khác), chỉnh sửa hồ sơ + avatar, lịch sử hoạt động, cài đặt giao diện |
 | **Nhóm (Groups)** | Tạo/tham gia nhóm, duyệt yêu cầu thành viên, bài đăng nhóm chờ duyệt, phân quyền thành viên |
-| **Quản trị (ADMIN)** | Dashboard thống kê, quản lý người dùng, quản lý phòng chat, bật/tắt chatbot |
+| **Quản trị (ADMIN)** | Dashboard thống kê thật (7/30 ngày, biểu đồ vẽ bằng `CustomPainter`), top hashtag/người dùng, thẻ **sức khỏe hệ thống** (DB/WebSocket/tin giờ/JVM/uptime, tự làm mới 15 giây), kiểm duyệt bài viết (tìm kiếm, lọc đang hiển thị/đã gỡ + **lọc theo tác giả/khoảng ngày**), hàng đợi báo cáo theo trạng thái + **loại đối tượng** kèm badge số chờ xử lý, gửi thông báo hệ thống + **lịch sử thông báo**, quản lý người dùng (khóa/đổi role/xóa, **sắp xếp mới nhất/hoạt động gần nhất/tên**, **chi tiết người dùng** với thống kê + 5 hoạt động + gửi thông báo riêng) & phòng chat, nhật ký thao tác admin, **cấu hình Charles** (prompt/model/giới hạn lượt mỗi giờ + kiểm tra `/bot/health`), **xuất CSV** người dùng/thống kê (UTF-8 BOM, chống CSV injection) |
 
 ---
 
@@ -77,6 +78,10 @@ gồm hai phần nằm trong cùng repository:
 - **Schema**: Hibernate `schema-management.strategy=update` (chưa dùng Flyway migration).
 - **Frontend**: luồng khởi động `main()` → `AppServices.bootstrap()` → `AppScope` →
   `MaterialApp(onGenerateRoute: AppRouter)` → `AppGate` (Splash / Login / MainShell).
+- **Kiểm thử & CI**: backend chạy `@QuarkusTest` trên H2 (không cần DB thật),
+  frontend dùng `flutter_test` + `MockClient` (không chạm mạng). GitHub Actions
+  (`.github/workflows/ci.yml`) chạy `./mvnw -q test`, `flutter analyze`,
+  `flutter test` và kiểm tra format cho push/PR vào `main`/`vanna`.
 
 ---
 
@@ -195,6 +200,10 @@ Mở link đó bằng trình duyệt (trên máy chạy backend) rồi đăng nh
 Muốn cấp quyền admin: cập nhật trực tiếp DB
 `UPDATE users SET role = 'ADMIN' WHERE email = 'demo@konnexus.dev';`.
 
+> Demo nhanh (chưa có SMTP): đặt `REQUIRE_EMAIL_VERIFICATION=false` trước khi chạy
+> backend để tài khoản đăng ký xong dùng được ngay. Đăng nhập sai 5 lần trong
+> 15 phút sẽ bị tạm khoá và trả `429` với JSON `{"message": ...}`.
+
 ### Bước 5 — Chạy ứng dụng Flutter
 
 ```powershell
@@ -224,8 +233,11 @@ flutter run --dart-define=KONNEXUS_API_BASE_URL=http://10.0.2.2:8080
 | `CLOUDINARY_URL` | ✅ khi upload media | `cloudinary://<api_key>:<api_secret>@<cloud_name>` |
 | `GROQ_API_KEY` | ✅ khi dùng chatbot | API key Groq (OpenAI-compatible) |
 | `GROQ_MODEL` | ❌ | Mặc định `openai/gpt-oss-120b`; model cũ `llama-3.3-70b-versatile` đã bị Groq gỡ |
-| `JWT_PRIVATE_KEY_LOCATION`, `JWT_PUBLIC_KEY_LOCATION` | ❌ | Mặc định `jwt/privateKey.pem`, `jwt/publicKey.pem` |
-| `JWT_ISSUER` | ❌ | Mặc định `konnexus-jwt` |
+| `JWT_PRIVATE_KEY_LOCATION`, `JWT_PUBLIC_KEY_LOCATION` | ❌ | Mặc định `jwt/privateKey.pem`, `jwt/publicKey.pem`. **Khóa trong repo chỉ để demo — phải sinh cặp khóa mới khi triển khai thật** và không commit khóa thật |
+| `JWT_ISSUER` | ❌ | Mặc định `konnexus-jwt` (dùng chung cho ký và `mp.jwt.verify.issuer`) |
+| `JWT_TTL_SECONDS` | ❌ | Thời hạn token, mặc định `604800` (7 ngày) |
+| `REQUIRE_EMAIL_VERIFICATION` | ❌ | Mặc định `true`; đặt `false` để đăng ký xong dùng ngay (demo, chưa có SMTP) |
+| `SQL_LOG` | ❌ | `true/false` — log câu lệnh SQL của Hibernate, mặc định `false` |
 | `QUARKUS_HTTP_HOST` | ❌ | Đặt `0.0.0.0` để thiết bị khác trong LAN truy cập |
 
 ### 7.2 Frontend — địa chỉ backend
@@ -245,19 +257,21 @@ WebSocket tự động suy ra từ URL này (`http` → `ws`, `https` → `wss`)
 
 | Nhóm | Endpoint tiêu biểu |
 |---|---|
-| **Auth** | `POST /api/auth/login`, `POST /api/auth/register`, `GET /api/auth/verify?token=` |
+| **Auth** | `POST /api/auth/login` (sai 5 lần/15 phút → `429`), `POST /api/auth/register`, `GET /api/auth/verify?token=`, `POST /api/auth/forgot-password` (`{email}` → luôn cùng thông báo), `POST /api/auth/reset-password` (`{token, new_password ≥ 6}`, token hết hạn sau 30 phút) |
 | **Upload** | `POST /api/upload` (multipart, field `file`) → `{"url": "..."}` |
-| **User** | `GET /api/users`, `PUT /api/users/{id}`, `PUT /api/users/password`, `GET /api/users/search?keyword=`, `PUT /api/users/status?online=` |
-| **Post** | `GET/POST /api/v1/posts`, `GET /api/v1/posts/{id}`, `/feed`, `/user/{userId}`, `/trending`, `GET /api/v1/posts/search`, `/tags/{tagName}` |
+| **User** | `GET /api/users`, `PUT /api/users/{id}` (chỉ tự sửa hồ sơ của mình; lưu cả `note`/`birthday`/`address`/`gender`), `PUT /api/users/password`, `GET /api/users/search?keyword=`, `PUT /api/users/status?online=`; `POST /api/users` chỉ dành cho `ADMIN`; `DELETE /api/users/{id}` chỉ `ADMIN` — ẩn danh tài khoản (`deleted_<uuid8>`), không xoá cứng và không cho tự xoá mình/xoá ADMIN khác |
+| **Post** | `GET/POST /api/v1/posts`, `GET /api/v1/posts/{id}`, `/feed`, `/user/{userId}`, `/trending`, `GET /api/v1/posts/search`, `/tags/{tagName}`; lưu bài: `POST/DELETE /api/v1/posts/{id}/bookmark`, `GET /api/v1/posts/bookmarks?page=&size=` (lọc bài đã xoá/không còn quyền xem, DTO có `bookmarked`) |
 | **Interaction** | `POST /api/v1/posts/{postId}/reactions`, `GET/POST /api/v1/posts/{postId}/comments`, `POST/GET .../comments/{commentId}/reactions` |
 | **Friendship** | `/api/friends/...` — danh sách bạn, lời mời, chấp nhận/từ chối/huỷ, trạng thái quan hệ |
-| **Chat REST** | `GET/POST /api/conversations` và `POST /api/conversations/direct/{userId}` (trả `ConversationSummaryDTO`: `unread_count`, `other_user_online`, `last_message`, ...), `POST /api/conversations/{id}/read`, `GET /api/conversations/{id}/members`, `GET /api/conversations/{id}/online-users`, `GET/POST /api/messages` (trả `MessageViewDTO` kèm `username`/`avatar_url`), `GET /api/messages/recent/{id}`. Quản lý nhóm: `PUT/DELETE /api/conversations/{id}`, `POST /api/conversations/{id}/members`, `PUT .../members/{userId}/role`, `DELETE .../members/{userId}` — chỉ ADMIN của nhóm hoặc ADMIN hệ thống; chat DIRECT trả 403 |
+| **Chat REST** | `GET/POST /api/conversations` và `POST /api/conversations/direct/{userId}` (trả `ConversationSummaryDTO`: `unread_count`, `other_user_online`, `last_message`, `last_message_type`, `muted`, `pinned`, ...), `POST /api/conversations/{id}/read`, `PUT /api/conversations/{id}/settings` (`{muted?, pinned?}`), `GET /api/conversations/{id}/members` (kèm `group_role`, `avatar_url`, `is_online`), `GET /api/conversations/{id}/online-users`, `GET/POST /api/messages` (trả `MessageViewDTO` kèm `username`/`avatar_url`/`message_type`/`edited_at`/`is_recalled`/`reply_to`; POST nhận thêm `reply_to_id`), `PUT /api/messages/{id}` (`{content}`, chỉ người gửi, trong 15 phút, không phải tin ảnh/SYSTEM), `DELETE /api/messages/{id}` (thu hồi; người gửi hoặc ADMIN nhóm), `GET /api/messages/recent/{id}`. Quản lý nhóm: `PUT/DELETE /api/conversations/{id}`, `POST /api/conversations/{id}/members`, `PUT .../members/{userId}/role`, `DELETE .../members/{userId}` — chỉ ADMIN của nhóm hoặc ADMIN hệ thống; chat DIRECT trả 403 |
+| **Block** | `GET /api/blocks` (danh sách người đã chặn), `POST /api/blocks/{userId}`, `DELETE /api/blocks/{userId}` — chặn 2 chiều với chat 1-1/lời mời kết bạn/tìm kiếm/feed và huỷ kết bạn |
 | **Chat WS** | `ws://<host>:8080/chat/{conversation_id}?token=<JWT>` |
-| **Notification** | `GET/POST/PUT/DELETE /api/v1/notifications` |
+| **Notification** | `GET/POST/PUT/DELETE /api/v1/notifications` — DTO/entity trả thêm `message` (dùng cho loại `SYSTEM`) |
+| **Report** | `POST /api/v1/reports` (`{target_type: POST\|COMMENT\|USER, target_id, reason ≤ 500}`) — kiểm tra đối tượng tồn tại, chặn tự báo cáo mình và báo cáo trùng còn `PENDING` (409) |
 | **Group** | `/api/groups` (tạo/tham gia/duyệt thành viên), `/api/groups/{id}/posts` (bài nhóm + duyệt) |
 | **Hashtag** | `GET /api/v1/hashtags/trending`, `GET /api/v1/hashtags/search` |
 | **Activity** | `GET /api/activities?from=&to=` — lịch sử hoạt động của chính mình |
-| **Admin** | `GET /api/admin/dashboard`, `/api/admin/users/list`, `/api/admin/rooms/list`, `/api/admin/bot/toggle` (`ADMIN`) |
+| **Admin** | `GET /api/admin/dashboard`; `GET /api/admin/stats?days=7` hoặc `days=30` (`summary` + `series` đủ N ngày kể cả ngày 0 + `topHashtags`/`topUsers` + `bot` với số liệu thật); `GET /api/admin/users?keyword=&role=&status=active\|banned\|online&sort=newest\|active\|name&page=&size=` (phân trang ở server, trả `is_banned`), `PUT /api/admin/users/{id}/ban` (`{banned}`), `PUT /api/admin/users/{id}/role` (`{role}`), `GET /api/admin/users/{id}/detail` (hồ sơ + `stats` bài/bình luận/tin nhắn/bạn bè/báo cáo + 5 `recent_activities`), `POST /api/admin/users/{id}/notify` (`{message ≤ 500}` → thông báo `SYSTEM` riêng + audit); `GET /api/admin/rooms?keyword=&page=&size=` (kèm `member_count`, `message_count`, `last_message_at`), `DELETE /api/admin/rooms/{id}` (dọn message/message_reads/participants); `GET /api/admin/audit?page=&size=` (kèm `admin_username`); `POST /api/admin/bot/toggle` — trạng thái lưu ở bảng `system_configs`; `GET/PUT /api/admin/bot/config` (`system_prompt`, `model`, `max_replies_per_user_per_hour`; 0 = không giới hạn; model đổi cần restart BE), `GET /api/admin/bot/health` (không trả API key); `GET /api/admin/posts?keyword=&deleted=false\|true\|all&author=&from=&to=&page=&size=` (kèm số reaction/comment + `is_deleted`; `from`/`to` dạng `yyyy-MM-dd`), `DELETE /api/admin/posts/{id}` (xóa mềm + thông báo `SYSTEM` cho tác giả), `POST /api/admin/posts/{id}/restore`; `GET /api/admin/reports?status=PENDING\|RESOLVED\|DISMISSED&target_type=POST\|COMMENT\|USER&page=&size=` (kèm trích đoạn đối tượng + tên người báo cáo), `PUT /api/admin/reports/{id}` (`{status, action?: DELETE_TARGET\|BAN_USER\|NONE}`); `POST /api/admin/announcements` (`{message ≤ 500}` → tạo thông báo `SYSTEM` cho mọi user active + lưu lịch sử), `GET /api/admin/announcements?page=&size=` (kèm `admin_username`, `recipients`); `GET /api/admin/system/health` (DB + `latency_ms`, `websocket_connections`, `messages_last_hour`, bộ nhớ JVM, `uptime_seconds`, trạng thái bot, `api_level`); `GET /api/admin/export/users.csv` và `GET /api/admin/export/stats.csv` (UTF-8 BOM, escape dấu phẩy/nháy kép/xuống dòng, chặn CSV injection). Mọi thao tác ghi đều lưu `/api/admin/audit`. Vẫn giữ `/api/admin/users/list` và `/api/admin/rooms/list`. Tài khoản bị khóa: đăng nhập trả `403` "Tài khoản đã bị khóa" và token cũ bị `BannedUserFilter` chặn |
 
 ### WebSocket realtime
 
@@ -265,9 +279,12 @@ Client gửi JSON `MessageRequestDTO` với `type`:
 
 | `type` | Hành vi |
 |---|---|
-| `CHAT` | Lưu DB và broadcast tin nhắn |
+| `CHAT` | Lưu DB và broadcast tin nhắn (nhận thêm `reply_to_id`) |
 | `TYPING` | Broadcast trạng thái đang nhập |
 | `READ` | Đánh dấu đã đọc + broadcast |
+
+Server còn broadcast `type = "UPDATE"` (kèm `MessageViewDTO`) khi một tin được sửa
+hoặc thu hồi qua REST; FE cập nhật bong bóng tại chỗ và làm mới preview hội thoại.
 
 JWT được truyền qua query `?token=`; `WebSocketAuthFilter` chuyển thành header
 `Authorization: Bearer ...` cho handshake. Tin nhắn có `@charles` (gửi qua cả
@@ -285,6 +302,20 @@ Lưu ý vận hành chat:
   /api/conversations/{id}/read` và WS `READ` đều dời mốc này.
 - `PresenceService` chạy mỗi 30 giây, đặt `is_online=false` cho user có
   `last_seen` cũ hơn 90 giây; dashboard admin dọn trạng thái trước khi đếm.
+- Tạo nhóm (`POST /api/conversations`) và thêm thành viên (`POST
+  /api/conversations/{id}/members`) chỉ chấp nhận **bạn bè đã `ACCEPTED`**
+  (`FriendshipRepo.areFriends`), loại id trùng/chính mình và giới hạn tối đa
+  **50 thành viên**; người lạ nhận `400 {"message":"Chỉ có thể thêm bạn bè vào
+  nhóm."}`. Tài khoản `ADMIN` hệ thống (JWT group `ADMIN`) không bị giới hạn.
+- Thao tác nhóm (tạo nhóm, thêm/xóa/rời nhóm, đổi tên/ảnh, đổi quyền) sinh tin
+  hệ thống `message_type = "SYSTEM"` với `user_id` là người thực hiện; tin này
+  được broadcast WS `type=CHAT`, hiển thị dạng dòng chữ nhỏ ở FE và không tính
+  vào `unread_count` của chính người thực hiện. Tin thường dùng `"TEXT"`, dữ
+  liệu cũ `null` được coi là `TEXT`.
+- Không thể hạ quyền quản trị viên cuối cùng (`400 {"message": ...}`). Khi ADMIN
+  cuối cùng bị kick/rời nhóm, người vào nhóm sớm nhất (`participants.joined_at`,
+  dữ liệu cũ null coi như vào trước) được chuyển thành ADMIN; nếu nhóm hết thành
+  viên thì hội thoại, tin nhắn và bản ghi đã đọc bị xóa.
 
 ---
 
@@ -314,6 +345,16 @@ APK nằm tại `frontend/build/app/outputs/flutter-apk/app-debug.apk`.
 Sau khi sửa **backend**: rebuild jar + restart (không cần build lại APK).
 Sau khi sửa **frontend**: build lại APK hoặc dùng `flutter run` (hot reload).
 
+### CI và quy trình phát hành
+
+- Mỗi push/PR vào `main` hoặc `vanna`, GitHub Actions chạy 2 job: **backend**
+  (`./mvnw -q test` trên H2, cache Maven) và **frontend** (`flutter pub get`,
+  `flutter analyze`, `flutter test`, `dart format --set-exit-if-changed`).
+- Không cần secret nào trong CI. Trước khi merge, chạy lại 2 lệnh test ở máy:
+  `.\mvnw.cmd -q test` và `flutter test`.
+- Các bước đóng gói jar + kiểm tra `/q/openapi` + build APK với đúng
+  `KONNEXUS_API_BASE_URL`: xem **[RELEASE.md](RELEASE.md)**.
+
 ---
 
 ## 10. Xử lý sự cố nhanh
@@ -324,9 +365,14 @@ Sau khi sửa **frontend**: build lại APK hoặc dùng `flutter run` (hot relo
 | Emulator không kết nối được `localhost` | Emulator không dùng chung localhost với máy tính | Dùng `http://10.0.2.2:8080` |
 | `401 Unauthorized` | Token hết hạn / chưa đăng nhập | Đăng nhập lại (app tự `popToRoot` khi gặp 401) |
 | Đăng nhập báo tài khoản chưa kích hoạt | Chưa mở link xác thực email | Tìm `[EmailVerification]` trong log backend và mở link |
+| Quên mật khẩu không nhận được email | Dự án chưa cấu hình SMTP (`quarkus-mailer`) | Tìm `[PasswordReset]` trong log backend để lấy token/link; token dùng một lần và hết hạn sau 30 phút |
+| Không thấy nút "Thông tin nhóm" | Màn thông tin nhóm chỉ có ở chat nhóm; chat 1-1 mở thông tin cá nhân gọn | Bấm vào tiêu đề/avatar hoặc biểu tượng ⓘ/người ở góc phải app bar |
+| "Đã xem" không hiển thị | Chỉ áp dụng chat 1-1 và cần WebSocket | Kiểm tra kết nối `ws://<host>:8080/chat/{id}?token=`; trên web (`dart:io` không có) chỉ có REST nên không nhận sự kiện READ |
 | `403` ở màn hình admin | Tài khoản không có role `ADMIN` | `UPDATE users SET role='ADMIN' WHERE email='...'` rồi đăng nhập lại |
 | Lỗi upload ảnh | Thiếu/sai `CLOUDINARY_URL` hoặc file vượt hạn mức Cloudinary | Kiểm tra biến môi trường; Cloudinary free ~10 MB ảnh / ~100 MB video |
 | Chatbot không trả lời | Thiếu `GROQ_API_KEY`, bot bị tắt, hoặc `GROQ_MODEL` trỏ tới model đã bị gỡ (`llama-3.3-70b-versatile` → 404 `model_not_found`) | Kiểm tra key; bật bot trong trang Admin; đặt `GROQ_MODEL=openai/gpt-oss-120b` (hoặc model Groq còn hỗ trợ) |
+| BE đang chạy bản cũ → 404 khi vào màn Admin | Jar backend chưa có endpoint `/api/admin/*` mới (chưa rebuild/restart) | Build lại jar và tắt hẳn tiến trình Java cũ rồi chạy lại; kiểm tra `/q/openapi` có endpoint mới |
+| Charles không trả lời | Thiếu `GROQ_API_KEY`, bot bị tắt trong Admin, hoặc model Groq không còn hỗ trợ | Gọi `GET /api/admin/bot/health` (token ADMIN) để xem lý do; bật bot; đặt `GROQ_MODEL=openai/gpt-oss-120b` rồi restart |
 | Gradle báo JDK sai | Flutter chọn JDK > 17 | `flutter config --jdk-dir="C:\Program Files\Eclipse Adoptium\jdk-17..."` |
 | Gradle tải NDK rất lâu | Mạng chậm | Xem hướng dẫn tải NDK thủ công trong [SETUP.md](SETUP.md) |
 
@@ -337,6 +383,7 @@ Sau khi sửa **frontend**: build lại APK hoặc dùng `flutter run` (hot relo
 | Tài liệu | Nội dung |
 |---|---|
 | [SETUP.md](SETUP.md) | Hướng dẫn cài đặt & chạy app từ A–Z (Windows), kiểm thử API, xử lý lỗi |
+| [RELEASE.md](RELEASE.md) | Quy trình phát hành: build jar, kiểm tra `/q/openapi`, build APK với đúng `KONNEXUS_API_BASE_URL` |
 | `docs/PROJECT_STRUCTURE.md` | Kiến trúc chi tiết, luồng dữ liệu, quy ước code (file nội bộ) |
 | `docs/FE_IMPLEMENTATION_REPORT.md` | Báo cáo triển khai frontend (file nội bộ) |
 

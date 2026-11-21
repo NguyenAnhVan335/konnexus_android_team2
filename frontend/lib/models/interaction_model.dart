@@ -142,7 +142,9 @@ List<CommentNode> buildCommentTree(List<CommentModel> comments) {
   for (final CommentModel comment in comments) {
     final String? parentId = comment.parentId;
     if (parentId != null && parentId.isNotEmpty && ids.contains(parentId)) {
-      childrenByParent.putIfAbsent(parentId, () => <CommentModel>[]).add(comment);
+      childrenByParent
+          .putIfAbsent(parentId, () => <CommentModel>[])
+          .add(comment);
     } else {
       roots.add(comment);
     }

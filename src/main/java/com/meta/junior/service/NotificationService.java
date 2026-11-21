@@ -6,6 +6,7 @@ import com.meta.junior.dto.PageResponseDTO;
 import com.meta.junior.dto.UpdateNotificationDTO;
 import com.meta.junior.entity.Notification;
 import com.meta.junior.entity.User;
+import com.meta.junior.exception.ApiException;
 import com.meta.junior.repository.NotificationRepo;
 import com.meta.junior.repository.UserRepo;
 import io.quarkus.hibernate.orm.panache.PanacheQuery;
@@ -23,6 +24,12 @@ import java.util.UUID;
 
 @ApplicationScoped
 public class NotificationService {
+
+    /** Số bản ghi mỗi lần flush khi gửi thông báo hàng loạt. */
+    private static final int ANNOUNCEMENT_BATCH_SIZE = 200;
+
+    /** Độ dài tối đa của nội dung thông báo hệ thống. */
+    private static final int MESSAGE_MAX_LENGTH = 500;
 
     @Inject
     UserRepo userRepo;
@@ -59,6 +66,70 @@ public class NotificationService {
         notiRepo.persist(notification);
     }
 
+    /**
+     * Tạo thông báo hệ thống (gỡ bài, khóa tài khoản, thông báo chung...) kèm nội dung.
+     * Trả về null nếu không xác định được người nhận.
+     */
+    @Transactional
+    public Notification notifySystem(UUID receiverId, UUID actorId, String message,
+                                     UUID postId, UUID commentId) {
+        if (receiverId == null) {
+            return null;
+        }
+        Notification notification = new Notification();
+        notification.setReceiver_id(receiverId);
+        notification.setActor_id(actorId);
+        notification.setType(NortificationType.SYSTEM);
+        notification.setPost_id(postId);
+        notification.setComment_id(commentId);
+        notification.setMessage(normalizeMessage(message));
+        notification.set_read(false);
+        notification.setCreated_at(LocalDateTime.now());
+        notiRepo.persist(notification);
+        return notification;
+    }
+
+    /**
+     * Gửi thông báo hệ thống cho mọi tài khoản đang active.
+     * Ghi theo lô để không giữ quá nhiều entity trong persistence context.
+     *
+     * @return số thông báo đã tạo
+     */
+    @Transactional
+    public int announceToActiveUsers(UUID actorId, String message) {
+        String content = normalizeMessage(message);
+        List<User> receivers = userRepo.find("is_active = true").list();
+        int created = 0;
+        for (User receiver : receivers) {
+            Notification notification = new Notification();
+            notification.setReceiver_id(receiver.getId());
+            notification.setActor_id(actorId);
+            notification.setType(NortificationType.SYSTEM);
+            notification.setMessage(content);
+            notification.set_read(false);
+            notification.setCreated_at(LocalDateTime.now());
+            notiRepo.persist(notification);
+            created++;
+            if (created % ANNOUNCEMENT_BATCH_SIZE == 0) {
+                notiRepo.flush();
+            }
+        }
+        notiRepo.flush();
+        return created;
+    }
+
+    /** Chuẩn hóa nội dung thông báo: trim và chặn vượt 500 ký tự. */
+    private String normalizeMessage(String message) {
+        String normalized = message == null ? "" : message.trim();
+        if (normalized.isEmpty()) {
+            throw new ApiException(400, "Nội dung thông báo không được để trống");
+        }
+        if (normalized.length() > MESSAGE_MAX_LENGTH) {
+            throw new ApiException(400, "Nội dung thông báo tối đa 500 ký tự");
+        }
+        return normalized;
+    }
+
     @Transactional
     public Notification createNortification(UUID currentUserId, NotificationDTO dto) {
         User author = userRepo.findByIdOptional(dto.actor_id)
@@ -75,6 +146,7 @@ public class NotificationService {
         notification.setType(dto.type);
         notification.setPost_id(dto.post_id);
         notification.setComment_id(dto.comment_id);
+        notification.setMessage(dto.message);
         notification.set_read(false);
         notification.setCreated_at(LocalDateTime.now());
 

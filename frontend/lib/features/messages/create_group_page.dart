@@ -1,19 +1,25 @@
 import 'package:flutter/material.dart';
 
+import '../../core/api/api_exception.dart';
 import '../../core/di/app_scope.dart';
 import '../../models/chat_model.dart';
+import '../../models/friendship_model.dart';
 import '../../models/user_model.dart';
+import '../../navigation/app_routes.dart';
 import '../../state/messages_controller.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/avatar_view.dart';
+import '../../widgets/feedback.dart';
 import '../../widgets/konexus_app_bar.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/state_views.dart';
 
 /// Màn hình tạo nhóm chat: đặt tên nhóm rồi chọn nhiều thành viên.
 ///
-/// Người tạo tự động được thêm làm quản trị viên (ADMIN) ở backend, nên danh
-/// sách chọn sẽ loại bỏ chính mình để tránh trùng thành viên.
+/// Danh sách chọn chỉ gồm bạn bè đã chấp nhận (`GET /api/friends`) vì backend
+/// không cho thêm người lạ vào nhóm. Người tạo tự động được thêm làm quản trị
+/// viên (ADMIN) ở backend nên danh sách sẽ loại bỏ chính mình.
 class CreateGroupPage extends StatefulWidget {
   const CreateGroupPage({super.key});
 
@@ -30,6 +36,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
   bool _isCreating = false;
   String _keyword = '';
   String _name = '';
+  Future<List<UserModel>>? _future;
 
   @override
   void didChangeDependencies() {
@@ -38,9 +45,8 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
       return;
     }
     _initialized = true;
-    final services = AppScope.of(context);
-    _messages = services.messages;
-    services.usersDirectory.ensureLoaded();
+    _messages = AppScope.of(context).messages;
+    _future = _loadFriends();
   }
 
   @override
@@ -50,19 +56,55 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     super.dispose();
   }
 
-  List<UserModel> _candidates(String currentUserId, List<UserModel> users) {
-    final List<UserModel> result = users
-        .where((UserModel user) =>
-            user.id.isNotEmpty &&
-            user.id != currentUserId &&
-            (_keyword.isEmpty ||
-                user.displayName
-                    .toLowerCase()
-                    .contains(_keyword.toLowerCase())))
-        .toList();
+  /// Danh sách bạn bè đã chấp nhận; tên/ảnh lấy từ `UsersDirectory`.
+  Future<List<UserModel>> _loadFriends() async {
+    final services = AppScope.of(context);
+    await services.usersDirectory.ensureLoaded();
+    final List<FriendshipModel> friends =
+        await services.friendshipService.fetchFriends();
+    final String myId = services.session.userId ?? '';
+    final List<UserModel> result = <UserModel>[];
+    final Set<String> seen = <String>{};
+    for (final FriendshipModel friend in friends) {
+      if (!friend.isAccepted) {
+        continue;
+      }
+      // "Người kia" phụ thuộc chiều của lời mời đã được chấp nhận.
+      final String otherId = friend.otherUserId(myId);
+      if (otherId.isEmpty || otherId == myId || !seen.add(otherId)) {
+        continue;
+      }
+      final UserModel? user = services.usersDirectory.find(otherId);
+      if (user != null) {
+        result.add(user);
+      }
+    }
     result.sort(
         (UserModel a, UserModel b) => a.displayName.compareTo(b.displayName));
     return result;
+  }
+
+  List<UserModel> _candidates(List<UserModel> friends) {
+    final String keyword = _keyword.toLowerCase();
+    if (keyword.isEmpty) {
+      return friends;
+    }
+    return friends
+        .where((UserModel user) =>
+            user.displayName.toLowerCase().contains(keyword))
+        .toList(growable: false);
+  }
+
+  /// Mở màn Bạn bè để kết bạn, sau đó tải lại danh sách có thể chọn.
+  Future<void> _openFriends() async {
+    await Navigator.of(context).pushNamed(AppRoutes.friends);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _selectedIds.clear();
+      _future = _loadFriends();
+    });
   }
 
   Future<void> _create() async {
@@ -84,13 +126,12 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
         return;
       }
       Navigator.of(context).pop(thread);
-    } catch (_) {
+    } on ApiException catch (error) {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Không tạo được nhóm. Vui lòng thử lại.')),
-      );
+      // Hiện đúng thông điệp backend, ví dụ "Chỉ có thể thêm bạn bè vào nhóm."
+      showAppSnackBar(context, error.userMessage, isError: true);
     } finally {
       if (mounted) {
         setState(() => _isCreating = false);
@@ -100,8 +141,6 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
 
   @override
   Widget build(BuildContext context) {
-    final services = AppScope.of(context);
-    final String currentUserId = services.session.userId ?? '';
     final bool canCreate =
         _name.trim().isNotEmpty && _selectedIds.isNotEmpty && !_isCreating;
 
@@ -127,7 +166,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
               onChanged: (String value) =>
                   setState(() => _keyword = value.trim()),
               decoration: const InputDecoration(
-                hintText: 'Tìm thành viên',
+                hintText: 'Tìm bạn bè',
                 prefixIcon: Icon(Icons.search, size: 20),
               ),
             ),
@@ -149,18 +188,48 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
             ),
           ),
           Expanded(
-            child: ListenableBuilder(
-              listenable: services.usersDirectory,
-              builder: (BuildContext context, Widget? _) {
-                if (services.usersDirectory.isLoading &&
-                    services.usersDirectory.users.isEmpty) {
-                  return const LoadingView(message: 'Đang tải danh sách...');
+            child: FutureBuilder<List<UserModel>>(
+              future: _future,
+              builder: (BuildContext context,
+                  AsyncSnapshot<List<UserModel>> snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const SkeletonList(
+                    kind: SkeletonKind.friend,
+                    count: 5,
+                  );
                 }
-                final List<UserModel> candidates =
-                    _candidates(currentUserId, services.usersDirectory.users);
+                if (snapshot.hasError) {
+                  final Object error = snapshot.error!;
+                  return Center(
+                    child: ErrorView(
+                      message: error is ApiException
+                          ? error.userMessage
+                          : 'Không tải được danh sách bạn bè.',
+                      onRetry: () => setState(() {
+                        _future = _loadFriends();
+                      }),
+                    ),
+                  );
+                }
+                final List<UserModel> friends =
+                    snapshot.data ?? const <UserModel>[];
+                if (friends.isEmpty) {
+                  return Center(
+                    child: SingleChildScrollView(
+                      child: EmptyView(
+                        message: 'Bạn chưa có bạn bè nào để thêm vào nhóm.\n'
+                            'Hãy kết bạn trước khi tạo nhóm chat.',
+                        icon: Icons.group_outlined,
+                        actionLabel: 'Tìm bạn bè',
+                        onAction: _openFriends,
+                      ),
+                    ),
+                  );
+                }
+                final List<UserModel> candidates = _candidates(friends);
                 if (candidates.isEmpty) {
                   return const Center(
-                    child: Text('Không tìm thấy người dùng phù hợp.'),
+                    child: Text('Không tìm thấy người bạn nào phù hợp.'),
                   );
                 }
                 return ListView.builder(

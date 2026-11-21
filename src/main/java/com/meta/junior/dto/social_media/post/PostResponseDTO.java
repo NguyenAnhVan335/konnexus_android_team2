@@ -26,8 +26,9 @@ public class PostResponseDTO {
     private PostPrivacy privacy;
     private int like_count;
     private int comment_count;
-    private boolean is_liked;
     private boolean is_edited;
+    private boolean is_liked;
+    private boolean bookmarked;
     private String my_reaction;
     private List<PostMediaDTO> media_list;
     @Builder.Default

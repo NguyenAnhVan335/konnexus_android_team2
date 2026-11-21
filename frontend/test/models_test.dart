@@ -146,7 +146,8 @@ void main() {
 
   group('NotificationItem.fromApi', () {
     test('đọc is_read và _read (Lombok/Jackson) đúng', () {
-      final NotificationItem direct = NotificationItem.fromApi(<String, dynamic>{
+      final NotificationItem direct =
+          NotificationItem.fromApi(<String, dynamic>{
         'id': 'n1',
         'type': 'LIKE_POST',
         'created_at': '2026-11-10T09:00:00',
@@ -154,7 +155,8 @@ void main() {
       });
       expect(direct.isRead, isTrue);
 
-      final NotificationItem legacy = NotificationItem.fromApi(<String, dynamic>{
+      final NotificationItem legacy =
+          NotificationItem.fromApi(<String, dynamic>{
         'id': 'n2',
         'type': 'COMMENT_POST',
         'created_at': '2026-11-10T09:00:00',
@@ -299,6 +301,39 @@ void main() {
     });
   });
 
+  group('GroupMember.fromApi', () {
+    test('đọc user_id/group_role/avatar_url và nhãn vai trò', () {
+      final GroupMember admin = GroupMember.fromApi(<String, dynamic>{
+        'user_id': 'user-1',
+        'username': 'minhanh',
+        'group_role': 'ADMIN',
+        'avatar_url': 'https://example.com/a.png',
+      });
+      expect(admin.userId, 'user-1');
+      expect(admin.username, 'minhanh');
+      expect(admin.isAdmin, isTrue);
+      expect(admin.roleLabel, 'Quản trị viên');
+      expect(admin.avatarUrl, 'https://example.com/a.png');
+
+      final GroupMember moderator = GroupMember.fromApi(<String, dynamic>{
+        'user_id': 'user-2',
+        'username': 'quocbao',
+        'group_role': 'MODERATOR',
+      });
+      expect(moderator.isAdmin, isFalse);
+      expect(moderator.roleLabel, 'Điều hành viên');
+    });
+
+    test('thiếu group_role mặc định là MEMBER', () {
+      final GroupMember member = GroupMember.fromApi(<String, dynamic>{
+        'userId': 'user-3',
+        'username': 'thuan',
+      });
+      expect(member.userId, 'user-3');
+      expect(member.role, 'MEMBER');
+      expect(member.roleLabel, 'Thành viên');
+    });
+  });
 
   group('buildCommentTree', () {
     test('gắn trả lời vào đúng bình luận gốc theo parentId', () {

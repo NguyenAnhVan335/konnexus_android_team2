@@ -37,27 +37,80 @@ class LoadingView extends StatelessWidget {
   }
 }
 
-/// Trạng thái lỗi, kèm nút thử lại nếu có.
-class ErrorView extends StatelessWidget {
-  const ErrorView({super.key, required this.message, this.onRetry});
+/// Icon trạng thái đặt trong vòng tròn nền nhạt.
+class _StateBadge extends StatelessWidget {
+  const _StateBadge({required this.icon, required this.color, this.size = 72});
 
-  final String message;
-  final VoidCallback? onRetry;
+  final IconData icon;
+  final Color color;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color.withAlpha(isDark ? 46 : 20),
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: size * 0.46, color: color),
+    );
+  }
+}
+
+/// Trạng thái lỗi: icon trong vòng tròn, tiêu đề, mô tả và nút thử lại.
+class ErrorView extends StatelessWidget {
+  const ErrorView({
+    super.key,
+    required this.message,
+    this.onRetry,
+    this.title = 'Đã xảy ra lỗi',
+    this.icon = Icons.cloud_off_outlined,
+    this.compact = false,
+  });
+
+  final String message;
+  final VoidCallback? onRetry;
+  final String title;
+  final IconData icon;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color muted =
+        isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      padding: EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: compact ? 18 : 30,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          const Icon(Icons.cloud_off_outlined,
-              size: 40, color: AppColors.textMuted),
-          const SizedBox(height: 12),
+          _StateBadge(
+            icon: icon,
+            color: AppColors.danger,
+            size: compact ? 56 : 72,
+          ),
+          SizedBox(height: compact ? 10 : 14),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 6),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13.5, height: 1.4),
+            style: TextStyle(fontSize: 13, height: 1.45, color: muted),
           ),
           if (onRetry != null) ...<Widget>[
             const SizedBox(height: 16),
@@ -83,31 +136,69 @@ class EmptyView extends StatelessWidget {
     this.icon = Icons.inbox_outlined,
     this.actionLabel,
     this.onAction,
+    this.actionIcon,
+    this.title,
+    this.description,
+    this.compact = false,
   });
 
   final String message;
   final IconData icon;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final IconData? actionIcon;
+
+  /// Tiêu đề lớn (tuỳ chọn). Khi có, [message] được dùng làm mô tả nếu
+  /// [description] chưa được truyền.
+  final String? title;
+  final String? description;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color primary = Theme.of(context).colorScheme.primary;
+    final Color muted =
+        isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+    final String heading = title ?? message;
+    final String? body = description ?? (title == null ? null : message);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      padding: EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: compact ? 18 : 30,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 40, color: AppColors.textMuted),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13.5, height: 1.4),
+          _StateBadge(
+            icon: icon,
+            color: primary,
+            size: compact ? 56 : 72,
           ),
+          SizedBox(height: compact ? 10 : 14),
+          Text(
+            heading,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: title == null ? 14 : 16,
+              fontWeight: FontWeight.w700,
+              height: 1.35,
+              color: title == null ? muted : null,
+            ),
+          ),
+          if (body != null && body.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, height: 1.45, color: muted),
+            ),
+          ],
           if (actionLabel != null && onAction != null) ...<Widget>[
             const SizedBox(height: 16),
             AppButton(
               label: actionLabel!,
+              icon: actionIcon,
               variant: AppButtonVariant.outlined,
               expand: false,
               onPressed: onAction,

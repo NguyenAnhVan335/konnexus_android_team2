@@ -19,4 +19,10 @@ public class ActivityLogRepo implements PanacheRepositoryBase<ActivityLog, UUID>
                 "user_id = ?1 AND created_at >= ?2 AND created_at <= ?3 ORDER BY created_at DESC",
                 userId, from, to);
     }
+
+    /** Hoạt động gần nhất của một người dùng (không giới hạn khoảng thời gian). */
+    public PanacheQuery<ActivityLog> findRecent(UUID userId, int limit) {
+        return find("user_id = ?1 ORDER BY created_at DESC", userId)
+                .page(0, Math.max(1, limit));
+    }
 }

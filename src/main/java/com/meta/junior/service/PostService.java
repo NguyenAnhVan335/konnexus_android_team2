@@ -43,4 +43,13 @@ public interface PostService {
      * Xóa mềm bài viết (Chỉ tác giả hoặc ADMIN)
      */
     void deletePost(UUID currentUserId, UUID postId);
+
+    /** Lưu bài viết vào danh sách đã lưu (idempotent). */
+    void bookmarkPost(UUID currentUserId, UUID postId);
+
+    /** Bỏ lưu bài viết (idempotent). */
+    void unbookmarkPost(UUID currentUserId, UUID postId);
+
+    /** Danh sách bài viết đã lưu, lọc bài đã xóa/không còn quyền xem. */
+    PageResponseDTO<PostResponseDTO> getBookmarks(UUID currentUserId, int page, int size);
 }

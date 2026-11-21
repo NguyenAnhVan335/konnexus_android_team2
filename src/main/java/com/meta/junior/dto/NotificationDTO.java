@@ -21,4 +21,7 @@ public class NotificationDTO {
 
     public UUID comment_id;
 
+    /** Nội dung thông báo hệ thống (chỉ dùng cho type SYSTEM). */
+    public String message;
+
 }

@@ -75,6 +75,19 @@ public class ActivityLogService {
                 .toList();
     }
 
+    /**
+     * Hoạt động gần nhất của một người dùng (dùng cho trang chi tiết admin).
+     * Không giới hạn khoảng thời gian, mới nhất trước.
+     */
+    public List<ActivityLogResponseDTO> getRecentActivities(UUID userId, int limit) {
+        if (userId == null) {
+            return List.of();
+        }
+        return activityLogRepo.findRecent(userId, limit).list().stream()
+                .map(ActivityLogResponseDTO::from)
+                .toList();
+    }
+
     private String truncatePreview(String preview) {
         if (preview == null) {
             return null;

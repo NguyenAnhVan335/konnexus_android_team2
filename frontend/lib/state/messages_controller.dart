@@ -35,10 +35,12 @@ class MessagesController extends AppChangeNotifier {
   String? get error => _error;
 
   /// Tổng số tin nhắn chưa đọc của mọi hội thoại (badge ở thanh điều hướng).
-  int get totalUnread => _threads.fold<int>(
-        0,
-        (int sum, ChatThread thread) => sum + thread.unreadCount,
-      );
+  /// Hội thoại đã tắt thông báo không cộng vào badge (vẫn hiện số trên dòng).
+  int get totalUnread =>
+      _threads.where((ChatThread thread) => !thread.muted).fold<int>(
+            0,
+            (int sum, ChatThread thread) => sum + thread.unreadCount,
+          );
 
   /// Hội thoại đang mở trong `ChatPage`; `null` khi không ở trong đoạn chat nào.
   String? get activeThreadId => _activeThreadId;
@@ -115,9 +117,18 @@ class MessagesController extends AppChangeNotifier {
 
   /// Gửi tin nhắn và cập nhật cục bộ tin cuối trong danh sách hội thoại (không
   /// tải lại toàn bộ danh sách như trước).
-  Future<ChatMessage> sendMessage(String threadId, String text) async {
-    final ChatMessage message =
-        await _chatService.sendMessage(threadId: threadId, text: text);
+  Future<ChatMessage> sendMessage(
+    String threadId,
+    String text, {
+    String? attachmentUrl,
+    String? replyToId,
+  }) async {
+    final ChatMessage message = await _chatService.sendMessage(
+      threadId: threadId,
+      text: text,
+      attachmentUrl: attachmentUrl,
+      replyToId: replyToId,
+    );
     final int index = _indexOf(threadId);
     if (index != -1) {
       final String content = message.text.trim();
@@ -126,11 +137,64 @@ class MessagesController extends AppChangeNotifier {
           lastMessage: content.isEmpty ? '[Hình ảnh]' : content,
           lastMessageAt: message.sentAt,
           lastSenderId: message.senderId,
+          lastMessageType: message.messageType,
           unreadCount: 0,
         );
       notifyListeners();
     }
     return message;
+  }
+
+  /// Sửa nội dung tin nhắn rồi làm mới preview hội thoại.
+  Future<ChatMessage> editMessage(
+    String threadId,
+    String messageId,
+    String content,
+  ) async {
+    final ChatMessage updated = await _chatService.editMessage(
+      threadId: threadId,
+      messageId: messageId,
+      content: content,
+    );
+    unawaited(loadThreads(silent: true));
+    return updated;
+  }
+
+  /// Thu hồi tin nhắn rồi làm mới preview hội thoại.
+  Future<ChatMessage> recallMessage(String threadId, String messageId) async {
+    final ChatMessage recalled = await _chatService.recallMessage(
+      threadId: threadId,
+      messageId: messageId,
+    );
+    unawaited(loadThreads(silent: true));
+    return recalled;
+  }
+
+  /// Bật/tắt tắt thông báo hoặc ghim hội thoại (cập nhật lạc quan tại chỗ).
+  Future<void> updateThreadSettings(
+    String threadId, {
+    bool? muted,
+    bool? pinned,
+  }) async {
+    final int index = _indexOf(threadId);
+    final ChatThread? previous = index == -1 ? null : _threads[index];
+    if (index != -1) {
+      _threads = List<ChatThread>.from(_threads)
+        ..[index] = _threads[index].copyWith(muted: muted, pinned: pinned);
+      notifyListeners();
+    }
+    try {
+      await _chatService.updateThreadSettings(threadId,
+          muted: muted, pinned: pinned);
+    } on ApiException {
+      // Hoàn tác nếu API lỗi để UI không hiển thị sai trạng thái.
+      if (index != -1 && previous != null) {
+        _threads = List<ChatThread>.from(_threads)..[index] = previous;
+        notifyListeners();
+      }
+      rethrow;
+    }
+    unawaited(loadThreads(silent: true));
   }
 
   /// Đánh dấu đã đọc một hội thoại: cập nhật cục bộ ngay (lạc quan) rồi mới gọi
@@ -180,6 +244,75 @@ class MessagesController extends AppChangeNotifier {
     return _chatService.watchMessages(threadId);
   }
 
+  /// Lắng nghe sự kiện đang nhập/đã xem của hội thoại.
+  Stream<ChatRealtimeEvent> watchEvents(String threadId) {
+    return _chatService.watchEvents(threadId);
+  }
+
+  /// Gửi trạng thái đang nhập (màn hình tự throttle 2 giây/lần).
+  void sendTyping(String threadId) {
+    _chatService.sendTyping(threadId);
+  }
+
+  /// Gửi xác nhận đã xem tin cuối cùng của hội thoại.
+  void sendRead(String threadId, {String? messageId}) {
+    _chatService.sendRead(threadId, messageId: messageId);
+  }
+
+  /// Danh sách thành viên (kèm vai trò) của chat nhóm.
+  Future<List<GroupMember>> loadMembers(String threadId) {
+    return _chatService.fetchMembers(threadId);
+  }
+
+  /// Đổi tên/ảnh nhóm rồi tải lại danh sách hội thoại để tiêu đề đồng bộ.
+  Future<void> updateGroup(
+    String threadId, {
+    String? title,
+    String? avatarUrl,
+  }) async {
+    await _chatService.updateGroup(threadId,
+        title: title, avatarUrl: avatarUrl);
+    // Cập nhật ngay trong bộ nhớ để màn thông tin nhóm đổi tên/ảnh tức thì,
+    // kể cả khi lần tải lại danh sách gặp lỗi mạng.
+    final int index = _indexOf(threadId);
+    if (index != -1) {
+      _threads = List<ChatThread>.from(_threads)
+        ..[index] = _threads[index].copyWith(
+          participantName: title,
+          avatarUrl: avatarUrl,
+        );
+      notifyListeners();
+    }
+    await loadThreads(silent: true);
+  }
+
+  /// Thêm thành viên vào nhóm và cập nhật số thành viên trong danh sách.
+  Future<int> addMembers(String threadId, List<String> memberIds) async {
+    final int added = await _chatService.addMembers(threadId, memberIds);
+    await loadThreads(silent: true);
+    return added;
+  }
+
+  /// Xóa một thành viên khác khỏi nhóm.
+  Future<void> removeMember(String threadId, String userId) async {
+    await _chatService.removeMember(threadId, userId);
+    await loadThreads(silent: true);
+  }
+
+  /// Tự rời nhóm: gọi API rồi bỏ hội thoại khỏi danh sách cục bộ.
+  Future<void> leaveGroup(String threadId, String myUserId) async {
+    await _chatService.removeMember(threadId, myUserId);
+    _threads = _threads
+        .where((ChatThread thread) => thread.id != threadId)
+        .toList(growable: false);
+    notifyListeners();
+  }
+
+  /// Đổi vai trò thành viên trong nhóm.
+  Future<void> changeRole(String threadId, String userId, String role) async {
+    await _chatService.changeRole(threadId, userId, role);
+  }
+
   /// Đóng kết nối realtime khi rời màn hình chat.
   void closeSocket() {
     _chatService.closeSocket();
@@ -217,7 +350,10 @@ class MessagesController extends AppChangeNotifier {
       final ChatThread previous = _threads[previousIndex];
       final bool isNewer = thread.lastMessageAt.isAfter(previous.lastMessageAt);
       final bool hasMoreUnread = thread.unreadCount > previous.unreadCount;
-      if (isNewer && hasMoreUnread && !_newMessageController.isClosed) {
+      if (isNewer &&
+          hasMoreUnread &&
+          !thread.muted &&
+          !_newMessageController.isClosed) {
         _newMessageController.add(thread);
       }
     }

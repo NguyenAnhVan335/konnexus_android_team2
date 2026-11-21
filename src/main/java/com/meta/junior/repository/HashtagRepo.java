@@ -44,4 +44,16 @@ public class HashtagRepo implements PanacheRepositoryBase<Hashtag, UUID> {
                 .page(Page.of(0, pageSize))
                 .list();
     }
+
+    /**
+     * Top hashtag kèm số lượt dùng cho thống kê quản trị.
+     * Mỗi phần tử là mảng {name, usage_count}; sắp giảm dần theo usage_count.
+     */
+    public List<Object[]> findTopUsage(int limit) {
+        return getEntityManager()
+                .createQuery("select h.name, h.usage_count from Hashtag h "
+                        + "order by h.usage_count desc, h.created_at desc", Object[].class)
+                .setMaxResults(Math.max(1, limit))
+                .getResultList();
+    }
 }

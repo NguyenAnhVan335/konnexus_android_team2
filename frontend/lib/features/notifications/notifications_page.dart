@@ -8,6 +8,7 @@ import '../../navigation/app_routes.dart';
 import '../../state/notifications_controller.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/konexus_app_bar.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/state_views.dart';
 import 'widgets/notification_tile.dart';
 
@@ -51,8 +52,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
       return;
     }
     final String? postId = item.postId;
-    if (postId != null && postId.isNotEmpty) {
-      await _openPost(postId);
+    if (item.hasPostTarget) {
+      await _openPost(postId!);
     }
   }
 
@@ -91,12 +92,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
             ],
           ),
           body: RefreshIndicator(
+            color: Theme.of(context).colorScheme.primary,
             onRefresh: controller.load,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               children: <Widget>[
                 if (controller.isLoading && controller.items.isEmpty)
-                  const LoadingView(message: 'Đang tải thông báo...')
+                  const SkeletonList(
+                    kind: SkeletonKind.notification,
+                    count: 6,
+                    padding: EdgeInsets.zero,
+                  )
                 else if (controller.error != null && controller.items.isEmpty)
                   ErrorView(
                     message: controller.error!,

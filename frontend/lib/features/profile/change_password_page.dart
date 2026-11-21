@@ -146,9 +146,8 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.4,
-                color: isDark
-                    ? AppColors.darkTextSecondary
-                    : AppColors.textMuted,
+                color:
+                    isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
               ),
             ),
             const SizedBox(height: 22),

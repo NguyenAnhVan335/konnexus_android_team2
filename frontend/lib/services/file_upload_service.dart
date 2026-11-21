@@ -18,9 +18,9 @@ class FileUploadService {
     final Map<String, dynamic> json = asMap(ApiClient.unwrap(response));
     final String url = (asString(json['url']) ?? '').trim();
     if (url.isEmpty) {
-      throw const ApiException('Máy chủ không trả về đường dẫn tệp đã tải lên.');
+      throw const ApiException(
+          'Máy chủ không trả về đường dẫn tệp đã tải lên.');
     }
     return url;
   }
 }
-

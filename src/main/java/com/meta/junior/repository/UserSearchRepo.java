@@ -18,13 +18,19 @@ public class UserSearchRepo
 
         return find(
                 """
-                (
-                    LOWER(username) LIKE ?1
-                    OR LOWER(email) LIKE ?1
+                select u from User u
+                where (
+                    LOWER(u.username) LIKE ?1
+                    OR LOWER(u.email) LIKE ?1
                 )
-                AND id <> ?2
-                AND id <> ?3
-                ORDER BY username
+                AND u.id <> ?2
+                AND u.id <> ?3
+                AND NOT EXISTS (
+                    SELECT 1 FROM UserBlock b
+                    WHERE (b.blocker_id = ?2 AND b.blocked_id = u.id)
+                       OR (b.blocker_id = u.id AND b.blocked_id = ?2)
+                )
+                ORDER BY u.username
                 """,
                 search,
                 currentUserId,

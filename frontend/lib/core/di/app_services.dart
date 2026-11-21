@@ -1,17 +1,21 @@
 import 'dart:async';
 
+import 'package:http/http.dart' as http;
+
 import '../api/api_client.dart';
 import '../storage/preferences_store.dart';
 import '../../navigation/app_navigator.dart';
 import '../../services/admin_service.dart';
 import '../../services/activity_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/block_service.dart';
 import '../../services/chat_service.dart';
 import '../../services/file_upload_service.dart';
 import '../../services/friendship_service.dart';
 import '../../services/interaction_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/post_service.dart';
+import '../../services/report_service.dart';
 import '../../services/user_service.dart';
 import '../../state/messages_controller.dart';
 import '../../state/notifications_controller.dart';
@@ -28,6 +32,8 @@ class AppServices {
     required this.authService,
     required this.userService,
     required this.postService,
+    required this.reportService,
+    required this.blockService,
     required this.friendshipService,
     required this.interactionService,
     required this.chatService,
@@ -47,6 +53,8 @@ class AppServices {
   final AuthService authService;
   final UserService userService;
   final PostService postService;
+  final ReportService reportService;
+  final BlockService blockService;
   final FriendshipService friendshipService;
   final InteractionService interactionService;
 
@@ -67,10 +75,20 @@ class AppServices {
   final UsersDirectory usersDirectory;
   final PreferencesStore preferencesStore;
 
-  static Future<AppServices> bootstrap() async {
+  static Future<AppServices> bootstrap() => _build();
+
+  /// Dựng bộ service với HTTP client giả cho widget/unit test: không gọi mạng
+  /// thật nhưng vẫn khôi phục phiên từ `shared_preferences` như lúc chạy app.
+  static Future<AppServices> bootstrapForTest(http.Client httpClient) =>
+      _build(httpClient: httpClient);
+
+  static Future<AppServices> _build({http.Client? httpClient}) async {
     final PreferencesStore store = await PreferencesStore.create();
     final SessionController session = SessionController(store: store);
-    final ApiClient api = ApiClient(headersProvider: () => session.authHeaders);
+    final ApiClient api = ApiClient(
+      headersProvider: () => session.authHeaders,
+      httpClient: httpClient,
+    );
     final AuthService authService = AuthService(api);
     final UserService userService = UserService(api);
     final UsersDirectory usersDirectory = UsersDirectory(userService);
@@ -106,6 +124,8 @@ class AppServices {
       authService: authService,
       userService: userService,
       postService: PostService(api),
+      reportService: ReportService(api),
+      blockService: BlockService(api),
       friendshipService: FriendshipService(api),
       interactionService: InteractionService(api),
       chatService: chatService,

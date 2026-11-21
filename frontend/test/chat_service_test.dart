@@ -151,6 +151,113 @@ void main() {
       expect(messages.last.senderName, 'minhanh');
       expect(messages.last.isMine, isFalse);
     });
+  });
+
+  group('ApiChatService thông tin nhóm', () {
+    test('fetchMembers đọc group_role và bỏ bản ghi thiếu user_id', () async {
+      late Uri captured;
+      final ApiChatService service = await buildService(
+        MockClient((http.Request request) async {
+          captured = request.url;
+          return jsonResponse(jsonEncode(<dynamic>[
+            <String, dynamic>{
+              'user_id': 'user-1',
+              'username': 'admin01',
+              'group_role': 'ADMIN',
+              'avatar_url': 'https://example.com/a.png',
+            },
+            <String, dynamic>{
+              'user_id': '',
+              'username': 'thieu-id',
+              'group_role': 'MEMBER',
+            },
+            <String, dynamic>{
+              'user_id': 'user-2',
+              'username': 'member01',
+              'group_role': 'MEMBER',
+              'avatar_url': null,
+            },
+          ]));
+        }),
+      );
+
+      final List<GroupMember> members = await service.fetchMembers('conv-1');
+
+      expect(captured.path, '/api/conversations/conv-1/members');
+      expect(members.length, 2);
+      expect(members.first.userId, 'user-1');
+      expect(members.first.isAdmin, isTrue);
+      expect(members.first.roleLabel, 'Quản trị viên');
+      expect(members.last.roleLabel, 'Thành viên');
+    });
+
+    test('updateGroup chỉ gửi field được truyền (không xoá field còn lại)',
+        () async {
+      final List<Map<String, dynamic>> bodies = <Map<String, dynamic>>[];
+      final ApiChatService service = await buildService(
+        MockClient((http.Request request) async {
+          bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return jsonResponse(jsonEncode(<String, dynamic>{'message': 'ok'}));
+        }),
+      );
+
+      await service.updateGroup('conv-1', title: 'Nhóm mới');
+      await service.updateGroup('conv-1',
+          avatarUrl: 'https://example.com/group.png');
+
+      expect(bodies, <Map<String, dynamic>>[
+        <String, dynamic>{'title': 'Nhóm mới'},
+        <String, dynamic>{'avatar_url': 'https://example.com/group.png'},
+      ]);
+    });
+
+    test('addMembers trả số người đã thêm', () async {
+      late http.Request captured;
+      final ApiChatService service = await buildService(
+        MockClient((http.Request request) async {
+          captured = request;
+          return jsonResponse(jsonEncode(<String, dynamic>{
+            'message': 'ok',
+            'added': 2,
+          }));
+        }),
+      );
+
+      final int added = await service.addMembers('conv-1', <String>[
+        'user-2',
+        'user-3',
+      ]);
+
+      expect(captured.method, 'POST');
+      expect(captured.url.path, '/api/conversations/conv-1/members');
+      expect(jsonDecode(captured.body), <String, dynamic>{
+        'memberIds': <String>['user-2', 'user-3'],
+      });
+      expect(added, 2);
+    });
+
+    test('removeMember/changeRole dùng đúng method, path và body', () async {
+      final List<String> calls = <String>[];
+      final ApiChatService service = await buildService(
+        MockClient((http.Request request) async {
+          calls.add('${request.method} ${request.url.path}');
+          if (request.method == 'PUT') {
+            expect(jsonDecode(request.body), <String, dynamic>{
+              'role': 'ADMIN',
+            });
+          }
+          return jsonResponse(jsonEncode(<String, dynamic>{'message': 'ok'}));
+        }),
+      );
+
+      await service.removeMember('conv-1', 'user-2');
+      await service.changeRole('conv-1', 'user-2', 'admin');
+
+      expect(calls, <String>[
+        'DELETE /api/conversations/conv-1/members/user-2',
+        'PUT /api/conversations/conv-1/members/user-2/role',
+      ]);
+    });
 
     test('markRead gọi POST /api/conversations/{id}/read', () async {
       late String method;

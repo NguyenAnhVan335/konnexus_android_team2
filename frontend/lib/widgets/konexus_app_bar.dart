@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/di/app_scope.dart';
 import '../navigation/app_routes.dart';
 import '../theme/app_colors.dart';
+import 'app_logo.dart';
 import 'avatar_view.dart';
 
 /// Thanh tiêu đề chính: avatar bên trái, "Konnexus" ở giữa, các nút tác vụ bên phải.
@@ -45,7 +46,7 @@ class KonexusAppBar extends StatelessWidget implements PreferredSizeWidget {
       builder: (BuildContext context, Widget? _) {
         final int unread = notifications.unreadCount;
         return AppBar(
-          centerTitle: true,
+          centerTitle: false,
           titleSpacing: 0,
           leadingWidth: showAvatar ? 56 : 0,
           leading: showAvatar
@@ -61,7 +62,20 @@ class KonexusAppBar extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 )
               : const SizedBox.shrink(),
-          title: Text(title),
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const AppLogo(size: 24),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
           actions: <Widget>[
             if (showCreatePost)
               IconButton(
@@ -80,13 +94,22 @@ class KonexusAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             if (showNotifications)
               IconButton(
-                tooltip: unread > 0
-                    ? 'Thông báo ($unread chưa đọc)'
-                    : 'Thông báo',
+                tooltip:
+                    unread > 0 ? 'Thông báo ($unread chưa đọc)' : 'Thông báo',
                 icon: Badge(
                   isLabelVisible: unread > 0,
                   backgroundColor: AppColors.danger,
-                  label: Text(unread > 99 ? '99+' : '$unread'),
+                  offset: const Offset(5, -3),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  label: Text(
+                    unread > 99 ? '99+' : '$unread',
+                    style: const TextStyle(
+                      fontSize: 9,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
                   child: const Icon(Icons.notifications_none_outlined),
                 ),
                 onPressed: onNotifications ??
@@ -127,6 +150,9 @@ class AppPageHeader extends StatelessWidget implements PreferredSizeWidget {
           background ?? (isDark ? AppColors.darkSurface : AppColors.white),
       foregroundColor: foreground ??
           (isDark ? AppColors.darkTextPrimary : AppColors.textPrimary),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
         fontSize: 17,
         fontWeight: FontWeight.w700,

@@ -15,6 +15,7 @@ import '../../widgets/feedback.dart';
 import '../../widgets/konexus_app_bar.dart';
 import '../../widgets/post_card.dart';
 import '../../widgets/reaction_picker.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/surface_card.dart';
 import '../../utils/share_utils.dart';
@@ -171,15 +172,16 @@ class _HomePageState extends State<HomePage> {
         onAvatarTap: () => Navigator.of(context).pushNamed(AppRoutes.profile),
       ),
       body: RefreshIndicator(
+        color: Theme.of(context).colorScheme.primary,
         onRefresh: _refresh,
         child: ListenableBuilder(
           listenable: Listenable.merge(<Listenable>[feed, directory]),
           builder: (BuildContext context, Widget? _) {
             if (feed.isLoading && feed.isEmpty) {
               return ListView(
+                padding: EdgeInsets.zero,
                 children: const <Widget>[
-                  SizedBox(height: 90),
-                  LoadingView(message: 'Đang tải bảng tin...'),
+                  SkeletonList(kind: SkeletonKind.post, count: 3),
                 ],
               );
             }

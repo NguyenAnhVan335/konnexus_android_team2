@@ -14,6 +14,8 @@ class AuthSession {
 /// Gọi các endpoint xác thực đã có trong backend:
 /// - `POST /api/auth/login`
 /// - `POST /api/auth/register`
+/// - `POST /api/auth/forgot-password`
+/// - `POST /api/auth/reset-password`
 class AuthService {
   AuthService(this._api);
 
@@ -55,6 +57,33 @@ class AuthService {
         'username': username.trim(),
         'email': email.trim(),
         'password': password,
+      },
+      authenticated: false,
+    );
+  }
+
+  /// Gửi yêu cầu đặt lại mật khẩu.
+  ///
+  /// Backend trả CÙNG một thông báo dù email có tồn tại hay không, nên client
+  /// không phân biệt được để tránh dò tài khoản.
+  Future<void> forgotPassword(String email) async {
+    await _api.post(
+      '/api/auth/forgot-password',
+      body: <String, dynamic>{'email': email.trim()},
+      authenticated: false,
+    );
+  }
+
+  /// Đặt lại mật khẩu bằng token trong email (hết hạn sau 30 phút).
+  Future<void> resetPassword({
+    required String token,
+    required String newPassword,
+  }) async {
+    await _api.post(
+      '/api/auth/reset-password',
+      body: <String, dynamic>{
+        'token': token.trim(),
+        'new_password': newPassword,
       },
       authenticated: false,
     );

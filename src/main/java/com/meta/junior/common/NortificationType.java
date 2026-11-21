@@ -5,5 +5,7 @@ public enum NortificationType {
     COMMENT_POST,
     REPLY_POST,
     SHARE_POST,
-    FRIEND_REQUEST
+    FRIEND_REQUEST,
+    /** Thông báo hệ thống (gỡ bài, khóa tài khoản, thông báo chung...). */
+    SYSTEM
 }

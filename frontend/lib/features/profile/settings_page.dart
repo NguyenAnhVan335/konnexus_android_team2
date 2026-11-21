@@ -132,12 +132,32 @@ class SettingsPage extends StatelessWidget {
                       onTap: () => Navigator.of(context)
                           .pushNamed(AppRoutes.activityHistory),
                     ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.bookmark_border),
+                      title: const Text('Bài viết đã lưu'),
+                      subtitle: const Text('Những bài viết bạn đã đánh dấu'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.of(context).pushNamed(AppRoutes.savedPosts),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.block_outlined),
+                      title: const Text('Người dùng đã chặn'),
+                      subtitle: const Text('Quản lý danh sách chặn của bạn'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context)
+                          .pushNamed(AppRoutes.blockedUsers),
+                    ),
                     if (session.isAdmin) ...<Widget>[
                       const Divider(height: 1),
                       ListTile(
-                        leading: const Icon(Icons.admin_panel_settings_outlined),
+                        leading:
+                            const Icon(Icons.admin_panel_settings_outlined),
                         title: const Text('Bảng điều khiển quản trị'),
-                        subtitle: const Text('Quản lý người dùng, phòng chat và bot'),
+                        subtitle:
+                            const Text('Quản lý người dùng, phòng chat và bot'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () =>
                             Navigator.of(context).pushNamed(AppRoutes.admin),

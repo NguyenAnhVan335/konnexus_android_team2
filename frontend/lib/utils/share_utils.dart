@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:share_plus/share_plus.dart';
 
 import '../config/api_config.dart';
@@ -25,5 +28,23 @@ Future<void> shareUser(UserModel user) async {
   await Share.share(
     '${user.displayName} trên Konnexus\n\n$link',
     subject: '${user.displayName} trên Konnexus',
+  );
+}
+
+/// Lưu bytes CSV vào thư mục tạm rồi mở share sheet để lưu/chia sẻ file.
+///
+/// Dùng API `share_plus` đã có trong pubspec; không cần thêm path_provider vì
+/// `Directory.systemTemp` luôn tồn tại trên Android.
+Future<void> shareCsvBytes(
+  Uint8List bytes, {
+  required String fileName,
+  required String subject,
+}) async {
+  final Directory dir = await Directory.systemTemp.createTemp('konnexus_csv_');
+  final File file = File('${dir.path}${Platform.pathSeparator}$fileName');
+  await file.writeAsBytes(bytes, flush: true);
+  await Share.shareXFiles(
+    <XFile>[XFile(file.path, mimeType: 'text/csv', name: fileName)],
+    subject: subject,
   );
 }

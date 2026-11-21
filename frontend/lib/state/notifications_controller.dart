@@ -69,8 +69,8 @@ class NotificationsController extends AppChangeNotifier {
 
   /// Đánh dấu một thông báo đã đọc (bấm vào thông báo).
   Future<void> markAsRead(String notificationId) async {
-    final int index = _items
-        .indexWhere((NotificationItem item) => item.id == notificationId);
+    final int index =
+        _items.indexWhere((NotificationItem item) => item.id == notificationId);
     if (index == -1 || _items[index].isRead) {
       return;
     }

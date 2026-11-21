@@ -8,6 +8,7 @@ import com.meta.junior.dto.social_media.friendship.FriendshipResponseDTO;
 import com.meta.junior.entity.Friendship;
 import com.meta.junior.entity.User;
 import com.meta.junior.repository.FriendshipRepo;
+import com.meta.junior.repository.UserBlockRepo;
 import com.meta.junior.repository.UserRepo;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -34,6 +35,9 @@ public class FriendshipService {
 
     @Inject
     ActivityLogService activityLogService;
+
+    @Inject
+    UserBlockRepo userBlockRepo;
 
     /**
      * UC: Gửi lời mời kết bạn
@@ -77,6 +81,15 @@ public class FriendshipService {
                                 .entity(Map.of("message", "Không tìm thấy người nhận"))
                                 .build()
                 ));
+
+        // 3.5. Người bị chặn (một trong hai chiều) không gửi được lời mời kết bạn.
+        if (userBlockRepo.existsEither(senderId, receiverId)) {
+            throw new WebApplicationException(
+                    Response.status(Response.Status.FORBIDDEN)
+                            .entity(Map.of("message", "Bạn không thể gửi lời mời kết bạn cho người này"))
+                            .build()
+            );
+        }
 
         // 4. Kiểm tra đã là bạn chưa (HTTP 400 Bad Request)
         if (friendshipRepo.areFriends(senderId, receiverId)) {

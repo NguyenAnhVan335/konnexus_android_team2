@@ -5,6 +5,7 @@ import com.meta.junior.dto.social_media.post.PostMediaDTO;
 import com.meta.junior.dto.social_media.post.PostResponseDTO;
 import com.meta.junior.entity.Post;
 import com.meta.junior.repository.PostMediaRepo;
+import com.meta.junior.repository.PostBookmarkRepo;
 import com.meta.junior.repository.PostRepo;
 import com.meta.junior.service.HashtagService;
 import com.meta.junior.service.PostSearchService;
@@ -33,6 +34,9 @@ public class PostSearchServiceImpl implements PostSearchService {
     @Inject
     PostMediaRepo postMediaRepo;
 
+    @Inject
+    PostBookmarkRepo bookmarkRepo;
+
     @Override
     public PageResponseDTO<PostResponseDTO> searchByKeyword(UUID currentUserId, String keyword, int page, int size) {
         int pageIndex = Math.max(0, page);
@@ -50,7 +54,7 @@ public class PostSearchServiceImpl implements PostSearchService {
         Page pageable = Page.of(pageIndex, pageSize);
         PanacheQuery<Post> query = postRepo.searchByKeyword(currentUserId, normalizedKeyword, pageable);
 
-        return toPaginatedResponse(query, pageIndex, pageSize);
+        return toPaginatedResponse(query, pageIndex, pageSize, currentUserId);
     }
 
     @Override
@@ -75,7 +79,7 @@ public class PostSearchServiceImpl implements PostSearchService {
         Page pageable = Page.of(pageIndex, pageSize);
         PanacheQuery<Post> query = postRepo.searchByHashtag(currentUserId, cleanTag, pageable);
 
-        return toPaginatedResponse(query, pageIndex, pageSize);
+        return toPaginatedResponse(query, pageIndex, pageSize, currentUserId);
     }
 
     /**
@@ -87,7 +91,8 @@ public class PostSearchServiceImpl implements PostSearchService {
      * 4. Batch fetch toàn bộ hashtags của postIds trong 1 câu SQL.
      * 5. Map sang DTO với độ phức tạp tra cứu O(1) trong bộ nhớ.
      */
-    private PageResponseDTO<PostResponseDTO> toPaginatedResponse(PanacheQuery<Post> query, int pageIndex, int pageSize) {
+    private PageResponseDTO<PostResponseDTO> toPaginatedResponse(PanacheQuery<Post> query, int pageIndex, int pageSize,
+                                                                 UUID currentUserId) {
         List<Post> posts = query.list();
 
         // Chỉ gọi count() MỘT lần: Panache pageCount() sẽ chạy lại count query,
@@ -121,12 +126,17 @@ public class PostSearchServiceImpl implements PostSearchService {
                 ));
 
         // 3. Mapping DTO không gây ra Lazy Loading
+        Set<UUID> bookmarked = bookmarkRepo.findBookmarkedPostIds(currentUserId, postIds);
         List<PostResponseDTO> items = posts.stream()
-                .map(post -> PostResponseDTO.fromEntity(
-                        post,
-                        hashtagsByPost.getOrDefault(post.getId(), Collections.emptyList()),
-                        mediaByPost.getOrDefault(post.getId(), Collections.emptyList())
-                ))
+                .map(post -> {
+                    PostResponseDTO dto = PostResponseDTO.fromEntity(
+                            post,
+                            hashtagsByPost.getOrDefault(post.getId(), Collections.emptyList()),
+                            mediaByPost.getOrDefault(post.getId(), Collections.emptyList())
+                    );
+                    dto.setBookmarked(bookmarked.contains(post.getId()));
+                    return dto;
+                })
                 .toList();
 
         return PageResponseDTO.of(

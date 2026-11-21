@@ -4,10 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.meta.junior.common.BotConstants;
-import com.meta.junior.controller.admin.AdminController;
 import com.meta.junior.dto.chat.message.MessageResponseDTO;
 import com.meta.junior.dto.chat.message.MessageViewDTO;
 import com.meta.junior.service.MessageService;
+import com.meta.junior.service.admin.SystemConfigService;
 import com.meta.junior.websocket.ChatBroadcaster;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -41,6 +41,8 @@ public class BotReplyService {
             "Bạn nhắn \"@charles <câu hỏi>\" để mình trả lời nhé. Ví dụ: @charles tóm tắt cuộc trò chuyện này.";
     private static final String ERROR_REPLY =
             "Charles đang gặp sự cố, bạn thử lại sau nhé!";
+    private static final String RATE_LIMIT_REPLY =
+            "Bạn hỏi nhanh quá, đợi chút nhé";
     private static final String SUMMARY_KEYWORD = "tóm tắt";
 
     @Inject
@@ -55,6 +57,14 @@ public class BotReplyService {
     @Inject
     ObjectMapper objectMapper;
 
+    /** Giới hạn số lượt hỏi mỗi người dùng mỗi giờ, lưu trong RAM. */
+    @Inject
+    BotRateLimiter botRateLimiter;
+
+    /** Cấu hình bot + bộ đếm lượt trả lời/token thật nằm trong system_configs. */
+    @Inject
+    SystemConfigService systemConfigService;
+
     /** Tin nhắn có bắt đầu bằng "@charles" không (không phân biệt hoa/thường). */
     public boolean isBotMentioned(String content) {
         return content != null
@@ -64,8 +74,12 @@ public class BotReplyService {
     /**
      * Xử lý sau khi tin nhắn của người dùng đã được lưu và broadcast.
      * Không làm gì nếu tin nhắn không tag bot.
+     *
+     * @param senderId       người gửi (dùng cho giới hạn tần suất theo user)
+     * @param conversationId phòng nhận câu trả lời
+     * @param content        nội dung tin nhắn gốc
      */
-    public void handleUserMessage(UUID conversationId, String content) {
+    public void handleUserMessage(UUID senderId, UUID conversationId, String content) {
         if (conversationId == null || !isBotMentioned(content)) {
             return;
         }
@@ -74,14 +88,22 @@ public class BotReplyService {
                 .substring(BotConstants.CHARLES_MENTION.length())
                 .trim();
 
-        // Giữ cơ chế bật/tắt bot ở trang quản trị.
-        if (!AdminController.isBotActive()) {
+        // Giữ cơ chế bật/tắt bot ở trang quản trị (đọc từ SystemConfig cache).
+        if (!systemConfigService.isBotEnabled()) {
             CompletableFuture.runAsync(() -> sendBotReplyQuietly(conversationId, DISABLED_REPLY));
             return;
         }
 
         if (prompt.isEmpty()) {
             CompletableFuture.runAsync(() -> sendBotReplyQuietly(conversationId, EMPTY_PROMPT_REPLY));
+            return;
+        }
+
+        // Giới hạn tần suất theo user (cửa sổ 1 giờ, lưu trong RAM).
+        // max = 0 nghĩa là admin tắt giới hạn.
+        int maxPerHour = systemConfigService.getBotMaxRepliesPerHour();
+        if (!botRateLimiter.tryAcquire(senderId, maxPerHour)) {
+            CompletableFuture.runAsync(() -> sendBotReplyQuietly(conversationId, RATE_LIMIT_REPLY));
             return;
         }
 
@@ -99,6 +121,8 @@ public class BotReplyService {
                 if (answer == null || answer.isBlank()) {
                     throw new IllegalStateException("AI trả về nội dung rỗng");
                 }
+                // Ghi nhận lượt trả lời thật + token ước lượng = (prompt + trả lời) / 4.
+                systemConfigService.recordBotReply((prompt.length() + answer.length()) / 4L);
                 sendBotReply(conversationId, answer);
             } catch (Exception e) {
                 LOG.error("Charles không trả lời được tin nhắn trong phòng " + conversationId, e);

@@ -1,5 +1,4 @@
 import '../core/api/api_client.dart';
-import '../data/mock/mock_seed.dart';
 import '../models/notification_model.dart';
 import '../utils/json_utils.dart';
 
@@ -46,35 +45,5 @@ class ApiNotificationService implements NotificationService {
       '/api/v1/notifications',
       body: <String, dynamic>{'notificationId': notificationId, 'isRead': true},
     );
-  }
-}
-
-class MockNotificationService implements NotificationService {
-  MockNotificationService() : _items = MockSeed.notifications();
-
-  final List<NotificationItem> _items;
-
-  @override
-  Future<List<NotificationItem>> fetchNotifications() async {
-    final List<NotificationItem> items = List<NotificationItem>.from(_items);
-    items.sort((NotificationItem a, NotificationItem b) =>
-        b.createdAt.compareTo(a.createdAt));
-    return items;
-  }
-
-  @override
-  Future<void> markAllAsRead() async {
-    for (int index = 0; index < _items.length; index++) {
-      _items[index] = _items[index].copyWith(isRead: true);
-    }
-  }
-
-  @override
-  Future<void> markAsRead(String notificationId) async {
-    for (int index = 0; index < _items.length; index++) {
-      if (_items[index].id == notificationId) {
-        _items[index] = _items[index].copyWith(isRead: true);
-      }
-    }
   }
 }

@@ -11,9 +11,11 @@ import com.meta.junior.dto.social_media.post.PostMediaDTO;
 import com.meta.junior.dto.social_media.post.PostResponseDTO;
 import com.meta.junior.dto.social_media.post.UpdatePostRequestDTO;
 import com.meta.junior.entity.Post;
+import com.meta.junior.entity.PostBookmark;
 import com.meta.junior.entity.PostMedia;
 import com.meta.junior.entity.User;
 import com.meta.junior.repository.FriendshipRepo;
+import com.meta.junior.repository.PostBookmarkRepo;
 import com.meta.junior.repository.PostReactionRepo;
 import com.meta.junior.repository.PostRepo;
 import com.meta.junior.repository.UserRepo;
@@ -30,6 +32,7 @@ import jakarta.ws.rs.NotFoundException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @ApplicationScoped
@@ -40,6 +43,9 @@ public class PostServiceImpl implements PostService {
 
     @Inject
     PostReactionRepo reactionRepo;
+
+    @Inject
+    PostBookmarkRepo bookmarkRepo;
 
     @Inject
     UserRepo userRepo;
@@ -115,6 +121,7 @@ public class PostServiceImpl implements PostService {
             dto.set_liked(true);
             dto.setMy_reaction(r.getType().name());
         });
+        dto.setBookmarked(bookmarkRepo.exists(currentUserId, postId));
         return dto;
     }
 
@@ -130,6 +137,7 @@ public class PostServiceImpl implements PostService {
         List<Post> posts = query.list();
         List<UUID> postIds = posts.stream().map(Post::getId).toList();
         Map<UUID, ReactionType> reacted = reactionRepo.findReactedTypes(currentUserId, postIds);
+        Set<UUID> bookmarked = bookmarkRepo.findBookmarkedPostIds(currentUserId, postIds);
 
         List<PostResponseDTO> items = posts.stream()
                 .map(p -> {
@@ -138,6 +146,7 @@ public class PostServiceImpl implements PostService {
                     boolean liked = reacted.containsKey(p.getId());
                     dto.set_liked(liked);
                     dto.setMy_reaction(liked ? reacted.get(p.getId()).name() : null);
+                    dto.setBookmarked(bookmarked.contains(p.getId()));
                     return dto;
                 })
                 .toList();
@@ -162,6 +171,7 @@ public class PostServiceImpl implements PostService {
         List<Post> posts = query.list();
         List<UUID> postIds = posts.stream().map(Post::getId).toList();
         Map<UUID, ReactionType> reacted = reactionRepo.findReactedTypes(currentUserId, postIds);
+        Set<UUID> bookmarked = bookmarkRepo.findBookmarkedPostIds(currentUserId, postIds);
 
         List<PostResponseDTO> items = posts.stream()
                 .map(p -> {
@@ -170,6 +180,7 @@ public class PostServiceImpl implements PostService {
                     boolean liked = reacted.containsKey(p.getId());
                     dto.set_liked(liked);
                     dto.setMy_reaction(liked ? reacted.get(p.getId()).name() : null);
+                    dto.setBookmarked(bookmarked.contains(p.getId()));
                     return dto;
                 })
                 .toList();
@@ -190,6 +201,7 @@ public class PostServiceImpl implements PostService {
         List<Post> posts = query.list();
         List<UUID> postIds = posts.stream().map(Post::getId).toList();
         Map<UUID, ReactionType> reacted = reactionRepo.findReactedTypes(currentUserId, postIds);
+        Set<UUID> bookmarked = bookmarkRepo.findBookmarkedPostIds(currentUserId, postIds);
 
         List<PostResponseDTO> items = posts.stream()
                 .map(p -> {
@@ -198,6 +210,7 @@ public class PostServiceImpl implements PostService {
                     boolean liked = reacted.containsKey(p.getId());
                     dto.set_liked(liked);
                     dto.setMy_reaction(liked ? reacted.get(p.getId()).name() : null);
+                    dto.setBookmarked(bookmarked.contains(p.getId()));
                     return dto;
                 })
                 .toList();
@@ -251,5 +264,56 @@ public class PostServiceImpl implements PostService {
 
         // Giảm usage_count và gỡ liên kết hashtag
         hashtagService.removePostHashtags(post.getId());
+    }
+
+    @Override
+    @Transactional
+    public void bookmarkPost(UUID currentUserId, UUID postId) {
+        Post post = postRepo.findActiveById(postId)
+                .orElseThrow(() -> new NotFoundException("Bài viết không tồn tại hoặc đã bị xóa"));
+        if (post.getPrivacy() == PostPrivacy.PRIVATE && !post.getAuthor().getId().equals(currentUserId)) {
+            throw new ForbiddenException("Bạn không có quyền lưu bài viết riêng tư này");
+        }
+        if (bookmarkRepo.exists(currentUserId, postId)) {
+            return;
+        }
+        PostBookmark bookmark = new PostBookmark();
+        bookmark.setUser_id(currentUserId);
+        bookmark.setPost_id(postId);
+        bookmark.setCreated_at(java.time.LocalDateTime.now());
+        bookmarkRepo.persist(bookmark);
+    }
+
+    @Override
+    @Transactional
+    public void unbookmarkPost(UUID currentUserId, UUID postId) {
+        bookmarkRepo.deleteBookmark(currentUserId, postId);
+    }
+
+    @Override
+    @Transactional
+    public PageResponseDTO<PostResponseDTO> getBookmarks(UUID currentUserId, int page, int size) {
+        int pageIndex = Math.max(0, page);
+        int pageSize = Math.min(Math.max(1, size), 50);
+        PanacheQuery<Post> query = postRepo.findBookmarked(currentUserId, Page.of(pageIndex, pageSize));
+
+        List<Post> posts = query.list();
+        List<UUID> postIds = posts.stream().map(Post::getId).toList();
+        Map<UUID, ReactionType> reacted = reactionRepo.findReactedTypes(currentUserId, postIds);
+
+        List<PostResponseDTO> items = posts.stream()
+                .map(p -> {
+                    PostResponseDTO dto = PostResponseDTO.fromEntity(
+                            p, hashtagService.getHashtagNamesByPostId(p.getId()));
+                    boolean liked = reacted.containsKey(p.getId());
+                    dto.set_liked(liked);
+                    dto.setMy_reaction(liked ? reacted.get(p.getId()).name() : null);
+                    dto.setBookmarked(true);
+                    return dto;
+                })
+                .toList();
+
+        return PageResponseDTO.of(items, query.page().index, query.page().size,
+                query.count(), query.pageCount());
     }
 }

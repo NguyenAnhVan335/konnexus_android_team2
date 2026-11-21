@@ -27,7 +27,8 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
+class _MainShellState extends State<MainShell>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   int _currentIndex = 0;
   SessionController? _session;
   UsersDirectory? _directory;
@@ -36,6 +37,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   StreamSubscription<ChatThread>? _messageEvents;
   Timer? _heartbeat;
   bool _initialized = false;
+
+  /// Hiệu ứng fade nhẹ khi đổi tab; IndexedStack vẫn giữ nguyên state.
+  late final AnimationController _fadeController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+  late final Animation<double> _fadeOpacity = Tween<double>(
+    begin: 0.55,
+    end: 1,
+  ).animate(CurvedAnimation(parent: _fadeController, curve: Curves.easeOut));
 
   static const List<Widget> _pages = <Widget>[
     HomePage(),
@@ -79,6 +91,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _heartbeat?.cancel();
     _messageEvents?.cancel();
     _messages?.stopPolling();
+    _fadeController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -130,13 +143,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final MessagesController? messages = _messages;
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      body: FadeTransition(
+        opacity: _fadeOpacity,
+        child: IndexedStack(index: _currentIndex, children: _pages),
+      ),
       bottomNavigationBar: messages == null
           ? _buildNav(null)
           : ListenableBuilder(
               listenable: messages,
-              builder: (BuildContext context, Widget? _) =>
-                  _buildNav(messages),
+              builder: (BuildContext context, Widget? _) => _buildNav(messages),
             ),
     );
   }
@@ -144,9 +159,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Widget _buildNav(MessagesController? messages) {
     return KonexusBottomNav(
       currentIndex: _currentIndex,
-      onSelected: (int index) => setState(() => _currentIndex = index),
+      onSelected: _selectTab,
       badges: <int, int>{2: messages?.totalUnread ?? 0},
     );
   }
-}
 
+  /// Đổi tab kèm hiệu ứng fade nhẹ (không tạo lại các trang con).
+  void _selectTab(int index) {
+    if (index == _currentIndex) {
+      return;
+    }
+    setState(() => _currentIndex = index);
+    _fadeController.forward(from: 0);
+  }
+}

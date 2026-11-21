@@ -6,12 +6,15 @@ import '../../models/interaction_model.dart';
 import '../../models/post_model.dart';
 import '../../navigation/app_arguments.dart';
 import '../../navigation/app_routes.dart';
+import '../../services/report_service.dart';
 import '../../state/post_detail_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/konexus_app_bar.dart';
 import '../../widgets/post_card.dart';
+import '../../widgets/post_actions.dart';
 import '../../widgets/reaction_picker.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/surface_card.dart';
 import '../../utils/share_utils.dart';
@@ -141,6 +144,39 @@ class _PostDetailPageState extends State<PostDetailPage> {
     }
   }
 
+  /// Gửi báo cáo vi phạm cho một bình luận (không áp dụng cho bình luận của mình).
+  Future<void> _reportComment(CommentModel comment) async {
+    final ReportReason? draft = await showReportReasonDialog(
+      context,
+      targetLabel: 'bình luận này',
+    );
+    if (draft == null || !mounted) {
+      return;
+    }
+    try {
+      await AppScope.of(context).reportService.createReport(
+            targetType: ReportTargets.comment,
+            targetId: comment.id,
+            reason: draft.reason,
+          );
+      if (mounted) {
+        showAppSnackBar(context, 'Đã gửi báo cáo, quản trị viên sẽ xem xét.');
+      }
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      // 409: đã báo cáo bình luận này và báo cáo còn chờ xử lý.
+      showAppSnackBar(
+        context,
+        error.statusCode == 409
+            ? 'Bạn đã báo cáo bình luận này và báo cáo đang chờ xử lý.'
+            : error.userMessage,
+        isError: error.statusCode != 409,
+      );
+    }
+  }
+
   Future<void> _reactToComment(CommentModel comment) async {
     final PostDetailController? controller = _controller;
     if (controller == null) {
@@ -208,6 +244,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
             onReply: () => _beginReply(comment),
             onEdit: () => _editComment(comment),
             onDelete: () => _deleteComment(comment),
+            onReport: controller.isCommentOwner(comment)
+                ? null
+                : () => _reportComment(comment),
           ),
         ),
         for (final CommentNode reply in node.replies)
@@ -292,12 +331,17 @@ class _PostDetailPageState extends State<PostDetailPage> {
             children: <Widget>[
               Expanded(
                 child: RefreshIndicator(
+                  color: Theme.of(context).colorScheme.primary,
                   onRefresh: controller.load,
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                     children: <Widget>[
                       if (post == null && controller.isLoading)
-                        const LoadingView(message: 'Đang tải bài viết...')
+                        const SkeletonList(
+                          kind: SkeletonKind.post,
+                          count: 1,
+                          padding: EdgeInsets.zero,
+                        )
                       else if (post == null)
                         ErrorView(
                           message:
@@ -336,11 +380,20 @@ class _PostDetailPageState extends State<PostDetailPage> {
               SafeArea(
                 top: false,
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
                   decoration: BoxDecoration(
                     color: isDark ? AppColors.darkSurface : AppColors.white,
                     border: Border(
                         top: BorderSide(color: Theme.of(context).dividerColor)),
+                    boxShadow: isDark
+                        ? null
+                        : const <BoxShadow>[
+                            BoxShadow(
+                              color: Color(0x140E526D),
+                              blurRadius: 18,
+                              offset: Offset(0, -3),
+                            ),
+                          ],
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -349,25 +402,40 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       if (_replyTo != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: Text(
-                                  'Đang trả lời ${_replyTo!.author?.displayName ?? 'bình luận'}: ${_replyTo!.content}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Theme.of(context).colorScheme.primary,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withAlpha(isDark ? 60 : 20),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Text(
+                                    'Đang trả lời ${_replyTo!.author?.displayName ?? 'bình luận'}: ${_replyTo!.content}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              InkWell(
-                                onTap: _cancelReply,
-                                child: const Icon(Icons.close, size: 16),
-                              ),
-                            ],
+                                InkWell(
+                                  onTap: _cancelReply,
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(2),
+                                    child: Icon(Icons.close, size: 16),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       Row(
@@ -385,13 +453,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                     ? 'Viết bình luận...'
                                     : 'Viết trả lời...',
                                 contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 10),
+                                    horizontal: 14, vertical: 12),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           IconButton.filled(
                             tooltip: 'Gửi bình luận',
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size(44, 44),
+                            ),
                             onPressed:
                                 controller.isSubmitting ? null : _submitComment,
                             icon: controller.isSubmitting

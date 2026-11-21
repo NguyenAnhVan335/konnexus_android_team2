@@ -15,8 +15,8 @@ import '../../widgets/feedback.dart';
 import '../../widgets/konexus_app_bar.dart';
 import '../../widgets/surface_card.dart';
 
-/// Chỉnh sửa hồ sơ: phần lõi (tên, email, mật khẩu, avatar) gửi `PUT /api/users/{id}`;
-/// giới tính, sinh nhật, địa chỉ chỉ lưu cục bộ vì backend chưa có các cột này.
+/// Chỉnh sửa hồ sơ: tên, email, avatar, giới tính, sinh nhật, địa chỉ đều gửi
+/// `PUT /api/users/{id}` và được backend lưu trong bảng `users`.
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
 

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// Thanh điều hướng dưới cùng: Home / Khám phá / Tin nhắn / Bạn bè / Cá nhân.
+/// Thanh điều hướng dưới cùng (Material 3 NavigationBar):
+/// Home / Khám phá / Tin nhắn / Bạn bè / Cá nhân.
 class KonexusBottomNav extends StatelessWidget {
   const KonexusBottomNav({
     super.key,
@@ -20,90 +21,53 @@ class KonexusBottomNav extends StatelessWidget {
   static const List<_NavItem> _items = <_NavItem>[
     _NavItem(label: 'Home', icon: Icons.home_outlined, activeIcon: Icons.home),
     _NavItem(
-        label: 'Khám phá',
-        icon: Icons.explore_outlined,
-        activeIcon: Icons.explore),
+      label: 'Khám phá',
+      icon: Icons.explore_outlined,
+      activeIcon: Icons.explore,
+    ),
     _NavItem(
-        label: 'Tin nhắn',
-        icon: Icons.chat_bubble_outline,
-        activeIcon: Icons.chat_bubble),
+      label: 'Tin nhắn',
+      icon: Icons.chat_bubble_outline,
+      activeIcon: Icons.chat_bubble,
+    ),
     _NavItem(
-        label: 'Bạn bè', icon: Icons.people_outline, activeIcon: Icons.people),
+      label: 'Bạn bè',
+      icon: Icons.people_outline,
+      activeIcon: Icons.people,
+    ),
     _NavItem(
-        label: 'Cá nhân', icon: Icons.person_outline, activeIcon: Icons.person),
+      label: 'Cá nhân',
+      icon: Icons.person_outline,
+      activeIcon: Icons.person,
+    ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final Color background = Theme.of(context).colorScheme.primary;
-    return Material(
-      color: background,
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 62,
-          child: Row(
-            children: <Widget>[
-              for (int index = 0; index < _items.length; index++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => onSelected(index),
-                    child: _NavButton(
-                      item: _items[index],
-                      isActive: currentIndex == index,
-                      badgeCount: badges[index] ?? 0,
-                    ),
-                  ),
-                ),
-            ],
+    return NavigationBar(
+      selectedIndex: currentIndex,
+      onDestinationSelected: onSelected,
+      destinations: <Widget>[
+        for (int index = 0; index < _items.length; index++)
+          NavigationDestination(
+            tooltip: _items[index].label,
+            icon: _badgedIcon(_items[index].icon, badges[index] ?? 0),
+            selectedIcon:
+                _badgedIcon(_items[index].activeIcon, badges[index] ?? 0),
+            label: _items[index].label,
           ),
-        ),
-      ),
+      ],
     );
   }
-}
 
-class _NavButton extends StatelessWidget {
-  const _NavButton({
-    required this.item,
-    required this.isActive,
-    required this.badgeCount,
-  });
-
-  final _NavItem item;
-  final bool isActive;
-  final int badgeCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final Color color = isActive ? Colors.white : Colors.white70;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            Icon(isActive ? item.activeIcon : item.icon, size: 22, color: color),
-            if (badgeCount > 0)
-              Positioned(
-                right: -10,
-                top: -5,
-                child: CountBadge(value: badgeCount),
-              ),
-          ],
-        ),
-        const SizedBox(height: 3),
-        Text(
-          item.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-            color: color,
-          ),
-        ),
-      ],
+  Widget _badgedIcon(IconData icon, int count) {
+    if (count <= 0) {
+      return Icon(icon);
+    }
+    return Badge(
+      isLabelVisible: true,
+      label: Text(count > 99 ? '99+' : '$count'),
+      child: Icon(icon),
     );
   }
 }

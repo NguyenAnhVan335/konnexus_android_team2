@@ -66,6 +66,52 @@ String formatShortDay(DateTime? time) {
   return '${_two(time.day)}/${_two(time.month)}';
 }
 
+/// Hai thời điểm có cùng một ngày theo giờ địa phương hay không.
+bool isSameLocalDay(DateTime a, DateTime b) {
+  return a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+const List<String> _vietnameseWeekdays = <String>[
+  'thứ Hai',
+  'thứ Ba',
+  'thứ Tư',
+  'thứ Năm',
+  'thứ Sáu',
+  'thứ Bảy',
+  'Chủ nhật',
+];
+
+/// Nhãn phân cách ngày trong cuộc trò chuyện.
+///
+/// - Cùng ngày với [now] (mặc định hôm nay): "Hôm nay"
+/// - Ngày trước đó: "Hôm qua"
+/// - Cùng năm: "thứ Tư, 19/11"
+/// - Khác năm: "19/11/2025"
+///
+/// Hàm thuần (không đọc đồng hồ hệ thống khi đã truyền [now]) để dễ kiểm thử.
+String formatDayLabel(DateTime time, {DateTime? now}) {
+  final DateTime today = now ?? DateTime.now();
+  if (isSameLocalDay(time, today)) {
+    return 'Hôm nay';
+  }
+  final DateTime yesterday =
+      DateTime(today.year, today.month, today.day).subtract(
+    const Duration(days: 1),
+  );
+  if (isSameLocalDay(time, yesterday)) {
+    return 'Hôm qua';
+  }
+  if (time.year == today.year) {
+    final int weekdayIndex = time.weekday - 1;
+    final String weekday = weekdayIndex >= 0 && weekdayIndex < 7
+        ? _vietnameseWeekdays[weekdayIndex]
+        : '';
+    final String day = '${_two(time.day)}/${_two(time.month)}';
+    return weekday.isEmpty ? day : '$weekday, $day';
+  }
+  return '${_two(time.day)}/${_two(time.month)}/${time.year}';
+}
+
 /// Rút gọn số lượng kiểu 1,2K / 1,3M để hiển thị trên thẻ bài viết.
 String formatCount(int value) {
   if (value >= 1000000) {

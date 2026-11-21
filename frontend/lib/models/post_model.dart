@@ -107,6 +107,7 @@ class PostModel {
     required this.updatedAt,
     required this.edited,
     required this.liked,
+    this.bookmarked = false,
     this.myReaction,
     this.reactions,
     this.comments,
@@ -123,6 +124,9 @@ class PostModel {
   final DateTime? updatedAt;
   final bool edited;
   final bool liked;
+
+  /// Người dùng hiện tại đã lưu bài viết này chưa (`bookmarked`).
+  final bool bookmarked;
 
   /// Loại cảm xúc của người dùng hiện tại (LIKE/LOVE/HAHA/...). null nếu chưa thả.
   final String? myReaction;
@@ -158,6 +162,7 @@ class PostModel {
       updatedAt: parseApiDate(json['updated_at']),
       edited: asBool(json['is_edited'], fallback: asBool(json['edited'])),
       liked: liked,
+      bookmarked: asBool(json['bookmarked']),
       myReaction: myReaction,
       reactions: reactions,
       comments: commentsJson is List
@@ -179,6 +184,7 @@ class PostModel {
     List<PostMedia>? media,
     bool? edited,
     bool? liked,
+    bool? bookmarked,
     ReactionSummary? reactions,
     List<CommentModel>? comments,
   }) {
@@ -194,6 +200,7 @@ class PostModel {
       updatedAt: updatedAt,
       edited: edited ?? this.edited,
       liked: liked ?? this.liked,
+      bookmarked: bookmarked ?? this.bookmarked,
       myReaction: myReaction,
       reactions: reactions ?? this.reactions,
       comments: comments ?? this.comments,
@@ -218,6 +225,7 @@ class PostModel {
       updatedAt: updatedAt,
       edited: edited,
       liked: liked,
+      bookmarked: bookmarked,
       myReaction: myReaction,
       reactions: reactions,
       comments: comments,

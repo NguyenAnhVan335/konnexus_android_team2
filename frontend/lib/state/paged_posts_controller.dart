@@ -194,7 +194,20 @@ class TrendingController extends PagedPostsController {
   }
 }
 
-/// Bài viết của một người dùng: `GET /api/v1/users/{id}/posts`.
+/// Bài viết đã lưu: `GET /api/v1/posts/bookmarks`.
+class BookmarkedPostsController extends PagedPostsController {
+  BookmarkedPostsController({
+    required super.postService,
+    required super.interactionService,
+    required super.session,
+  });
+
+  @override
+  Future<PageData<PostModel>> fetchPage(int page, int size) {
+    return postService.fetchBookmarks(page: page, size: size);
+  }
+}
+
 class UserPostsController extends PagedPostsController {
   UserPostsController({
     required this.userId,

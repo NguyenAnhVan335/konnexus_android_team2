@@ -88,6 +88,12 @@ public class FriendshipRepo
         return list("sender.id = ?1 and status = ?2", userId, FriendRequestStatus.PENDING);
     }
 
+    /** Số bạn bè đã ACCEPTED của một người dùng (dùng cho trang chi tiết admin). */
+    public long countFriends(UUID userId) {
+        return count("(sender.id = ?1 or receiver.id = ?1) and status = ?2",
+                userId, FriendRequestStatus.ACCEPTED);
+    }
+
     /**Tìm quan hệ giữa 2 user (bất kể trạng thái).*/
     public Optional<Friendship> findBetween(UUID user1, UUID user2) {
         return find("(sender.id = ?1 and receiver.id = ?2) or (sender.id = ?2 and receiver.id = ?1)", user1, user2)

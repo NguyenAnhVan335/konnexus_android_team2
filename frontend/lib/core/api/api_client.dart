@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -63,6 +64,40 @@ class ApiClient {
     return _send('DELETE', path, body: body, authenticated: authenticated);
   }
 
+  /// Tải nội dung nhị phân (CSV, ảnh...) từ endpoint trả file.
+  ///
+  /// Khác [get] ở chỗ không parse JSON: trả nguyên `bodyBytes` để màn quản trị
+  /// lưu file tạm rồi chia sẻ. Lỗi HTTP vẫn chuẩn hoá thành [ApiException] và
+  /// vẫn gọi [onUnauthorized] khi gặp 401.
+  Future<Uint8List> getBytes(
+    String path, {
+    Map<String, String>? query,
+    bool authenticated = true,
+  }) async {
+    final Uri uri = _buildUri(path, query);
+    final Map<String, String> headers = <String, String>{
+      'Accept': '*/*',
+      ..._headersProvider(),
+    };
+    try {
+      final http.Request request = http.Request('GET', uri);
+      request.headers.addAll(headers);
+      final http.StreamedResponse streamed =
+          await _http.send(request).timeout(ApiConfig.requestTimeout);
+      final http.Response response = await http.Response.fromStream(streamed);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response.bodyBytes;
+      }
+      // Ném ApiException kèm thông báo JSON nếu server trả lỗi.
+      _decode(response, authenticated: authenticated);
+      throw const ApiException('Không tải được tệp từ máy chủ.');
+    } on TimeoutException {
+      throw const ApiException('Máy chủ phản hồi quá lâu. Vui lòng thử lại.');
+    } on http.ClientException {
+      throw const ApiException('Không kết nối được máy chủ.');
+    }
+  }
+
   /// Gửi request multipart/form-data (dùng cho upload tệp).
   ///
   /// Cùng quy ước header, timeout và chuẩn hoá lỗi như [get]/[post], nhưng nội
@@ -90,7 +125,8 @@ class ApiClient {
       final http.Response response = await http.Response.fromStream(streamed);
       return _decode(response, authenticated: authenticated);
     } on TimeoutException {
-      throw const ApiException('Tải tệp lên quá lâu. Kiểm tra kết nối và thử lại.');
+      throw const ApiException(
+          'Tải tệp lên quá lâu. Kiểm tra kết nối và thử lại.');
     } on http.ClientException {
       throw const ApiException('Không kết nối được máy chủ.');
     } on ApiException {

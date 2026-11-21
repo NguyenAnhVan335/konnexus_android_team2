@@ -9,6 +9,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.jboss.logging.Logger;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 
@@ -18,6 +19,8 @@ import java.util.Map;
 @Path("/api/upload")
 @Authenticated
 public class FileUploadController {
+
+    private static final Logger LOG = Logger.getLogger(FileUploadController.class);
 
     @Inject
     CloudinaryService cloudinaryService;
@@ -47,7 +50,7 @@ public class FileUploadController {
             // bọc chuỗi đó thành một JSON string khiến client không đọc được `url`.
             return Response.ok(Map.of("url", fileUrl)).build();
         } catch (IOException e) {
-            e.printStackTrace();
+            LOG.error("Tải tệp lên Cloudinary thất bại", e);
             return Response.status(Response.Status.BAD_GATEWAY)
                     .entity(Map.of(
                             "message",
@@ -55,7 +58,7 @@ public class FileUploadController {
                     ))
                     .build();
         } catch (RuntimeException e) {
-            e.printStackTrace();
+            LOG.error("Tải tệp lên thất bại", e);
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
                     .entity(Map.of("message", "Tải tệp lên thất bại. Vui lòng thử lại."))
                     .build();

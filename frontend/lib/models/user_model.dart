@@ -27,8 +27,8 @@ class UserModel {
   final DateTime? createdAt;
   final DateTime? lastSeen;
 
-  /// Địa chỉ và giới tính chỉ lưu cục bộ trên thiết bị: backend chưa có hai
-  /// cột này trong bảng `users`.
+  /// Địa chỉ và giới tính được backend lưu trong bảng `users` (cùng với
+  /// `note` và `birthday`), không còn chỉ lưu cục bộ trên thiết bị.
   final String? address;
   final String? gender;
 

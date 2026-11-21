@@ -1,0 +1,46 @@
+name: CI
+
+# Chạy khi push/PR vào 2 nhánh phát triển. Toàn bộ test dùng H2 + HTTP client giả
+# nên không cần secret hay database thật; workflow không in biến môi trường.
+on:
+  push:
+    branches: [main, vanna]
+  pull_request:
+    branches: [main, vanna]
+
+jobs:
+  backend:
+    name: Backend (Quarkus + H2)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Cấp quyền chạy Maven wrapper
+        run: chmod +x mvnw
+      - name: Chạy test backend
+        run: ./mvnw -q test
+
+  frontend:
+    name: Frontend (Flutter)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Cài dependency
+        run: flutter pub get
+      - name: Phân tích tĩnh
+        run: flutter analyze
+      - name: Chạy widget/unit test
+        run: flutter test
+      - name: Kiểm tra format
+        run: dart format --output=none --set-exit-if-changed lib test

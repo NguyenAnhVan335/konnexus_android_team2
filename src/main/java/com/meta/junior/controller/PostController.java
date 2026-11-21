@@ -116,6 +116,44 @@ public class PostController {
     }
 
     /**
+     * Lưu bài viết (POST /api/v1/posts/{id}/bookmark).
+     */
+    @POST
+    @Path("/{id}/bookmark")
+    public Response bookmarkPost(@PathParam("id") UUID id) {
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        postService.bookmarkPost(currentUserId, id);
+        return Response.ok(ApiResponse.success("Đã lưu bài viết", null)).build();
+    }
+
+    /**
+     * Bỏ lưu bài viết (DELETE /api/v1/posts/{id}/bookmark).
+     */
+    @DELETE
+    @Path("/{id}/bookmark")
+    public Response unbookmarkPost(@PathParam("id") UUID id) {
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        postService.unbookmarkPost(currentUserId, id);
+        return Response.ok(ApiResponse.success("Đã bỏ lưu bài viết", null)).build();
+    }
+
+    /**
+     * Danh sách bài viết đã lưu, lọc bài đã xóa/không còn quyền xem.
+     * Khai báo trước `/{id}` để không bị nhầm với postId.
+     */
+    @GET
+    @Path("/bookmarks")
+    public Response getBookmarks(
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("10") int size
+    ) {
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        PageResponseDTO<PostResponseDTO> result = postService.getBookmarks(currentUserId, page, size);
+        return Response.ok(ApiResponse.success("Lấy danh sách bài viết đã lưu thành công", result))
+                .build();
+    }
+
+    /**
      * Xóa mềm bài viết (Chỉ tác giả hoặc ADMIN)
      */
     @DELETE

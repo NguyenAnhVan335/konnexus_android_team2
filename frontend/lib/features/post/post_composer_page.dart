@@ -100,14 +100,12 @@ class _PostComposerPageState extends State<PostComposerPage> {
       return;
     }
     try {
-      final String url = await AppScope.of(context)
-          .fileUploadService
-          .uploadFile(image.path);
+      final String url =
+          await AppScope.of(context).fileUploadService.uploadFile(image.path);
       if (!mounted) {
         return;
       }
-      setState(
-          () => _media.add(PostMedia(url: url, kind: MediaKind.image)));
+      setState(() => _media.add(PostMedia(url: url, kind: MediaKind.image)));
     } on ApiException catch (error) {
       if (mounted) {
         showAppSnackBar(context, error.userMessage, isError: true);

@@ -17,6 +17,8 @@ class NotificationTile extends StatelessWidget {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final Color secondary =
         isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+    final bool isSystem = item.kind == NotificationKind.system;
+    final Color iconColor = isSystem ? AppColors.warning : AppColors.primary;
     return SurfaceCard(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
@@ -30,12 +32,11 @@ class NotificationTile extends StatelessWidget {
           Container(
             width: 36,
             height: 36,
-            decoration: const BoxDecoration(
-              color: AppColors.primarySoft,
+            decoration: BoxDecoration(
+              color: iconColor.withAlpha(28),
               shape: BoxShape.circle,
             ),
-            child:
-                Icon(_iconFor(item.kind), size: 18, color: AppColors.primary),
+            child: Icon(_iconFor(item.kind), size: 18, color: iconColor),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -60,8 +61,12 @@ class NotificationTile extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   item.body,
-                  style:
-                      TextStyle(fontSize: 12.5, height: 1.4, color: secondary),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    fontWeight: isSystem ? FontWeight.w600 : FontWeight.w400,
+                    color: secondary,
+                  ),
                 ),
               ],
             ),
@@ -88,7 +93,7 @@ class NotificationTile extends StatelessWidget {
       case NotificationKind.friendRequest:
         return Icons.person_add_alt_1_outlined;
       case NotificationKind.system:
-        return Icons.campaign_outlined;
+        return Icons.campaign;
     }
   }
 }

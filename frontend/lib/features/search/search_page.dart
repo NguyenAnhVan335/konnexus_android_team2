@@ -139,51 +139,52 @@ class _SearchPageState extends State<SearchPage> {
                   ],
                 ),
                 if (controller.savedSearches.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 14),
-                const SectionHeading(title: 'Từ khoá đã lưu'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: <Widget>[
-                    for (final String keyword in controller.savedSearches)
-                      InputChip(
-                        label: Text(keyword),
-                        onPressed: () {
-                          _queryController.text = keyword;
-                          controller.updateQuery(keyword);
-                        },
-                        onDeleted: () => controller.removeSavedQuery(keyword),
-                      ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 16),
-              if (controller.isLoading && results.isEmpty)
-                const LoadingView(message: 'Đang tải danh sách người dùng...')
-              else if (controller.error != null && results.isEmpty)
-                ErrorView(message: controller.error!, onRetry: controller.load)
-              else if (results.isEmpty)
-                EmptyView(
-                  message: controller.query.isEmpty
-                      ? 'Chưa có người dùng nào để hiển thị.'
-                      : 'Không tìm thấy người dùng phù hợp với "${controller.query}".',
-                  icon: Icons.search_off,
-                )
-              else ...<Widget>[
-                Text(
-                  '${results.length} kết quả',
-                  style: TextStyle(fontSize: 11.5, color: secondary),
-                ),
-                const SizedBox(height: 8),
-                for (final UserModel user in results)
-                  SearchResultTile(
-                    user: user,
-                    onTap: () => Navigator.of(context).pushNamed(
-                      AppRoutes.profile,
-                      arguments: ProfileArgs(userId: user.id),
-                    ),
+                  const SizedBox(height: 14),
+                  const SectionHeading(title: 'Từ khoá đã lưu'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: <Widget>[
+                      for (final String keyword in controller.savedSearches)
+                        InputChip(
+                          label: Text(keyword),
+                          onPressed: () {
+                            _queryController.text = keyword;
+                            controller.updateQuery(keyword);
+                          },
+                          onDeleted: () => controller.removeSavedQuery(keyword),
+                        ),
+                    ],
                   ),
-              ],
+                ],
+                const SizedBox(height: 16),
+                if (controller.isLoading && results.isEmpty)
+                  const LoadingView(message: 'Đang tải danh sách người dùng...')
+                else if (controller.error != null && results.isEmpty)
+                  ErrorView(
+                      message: controller.error!, onRetry: controller.load)
+                else if (results.isEmpty)
+                  EmptyView(
+                    message: controller.query.isEmpty
+                        ? 'Chưa có người dùng nào để hiển thị.'
+                        : 'Không tìm thấy người dùng phù hợp với "${controller.query}".',
+                    icon: Icons.search_off,
+                  )
+                else ...<Widget>[
+                  Text(
+                    '${results.length} kết quả',
+                    style: TextStyle(fontSize: 11.5, color: secondary),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final UserModel user in results)
+                    SearchResultTile(
+                      user: user,
+                      onTap: () => Navigator.of(context).pushNamed(
+                        AppRoutes.profile,
+                        arguments: ProfileArgs(userId: user.id),
+                      ),
+                    ),
+                ],
               ] else ...<Widget>[
                 if (postSearch.keyword.isEmpty)
                   const EmptyView(

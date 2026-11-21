@@ -179,8 +179,9 @@ class SessionController extends AppChangeNotifier {
     }
   }
 
-  /// Cập nhật hồ sơ: phần lõi gọi backend, giới tính/địa chỉ lưu cục bộ.
-  /// Mật khẩu KHÔNG còn nằm trong luồng này (xem [changePassword]).
+  /// Cập nhật hồ sơ: backend lưu cả tên/email/avatar và các cột mở rộng
+  /// (giới tính, sinh nhật, địa chỉ, tiểu sử). Mật khẩu KHÔNG còn nằm trong
+  /// luồng này (xem [changePassword]).
   Future<void> updateProfile({
     required String username,
     required String email,
@@ -200,6 +201,10 @@ class SessionController extends AppChangeNotifier {
         username: username,
         email: email,
         avatarUrl: avatarUrl,
+        note: _user?.note,
+        birthday: birthday,
+        address: address,
+        gender: gender,
       );
       await _store.saveAddress(address);
       _address = address;

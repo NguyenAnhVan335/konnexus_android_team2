@@ -1,4 +1,4 @@
-  import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -27,12 +27,20 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool disabled = onPressed == null || isLoading;
+    final Color loadingColor = switch (variant) {
+      AppButtonVariant.outlined ||
+      AppButtonVariant.text =>
+        Theme.of(context).colorScheme.primary,
+      _ => Colors.white,
+    };
     final Widget child = isLoading
-        ? const SizedBox(
+        ? SizedBox(
             width: 18,
             height: 18,
-            child:
-                CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: loadingColor,
+            ),
           )
         : Row(
             mainAxisSize: MainAxisSize.min,

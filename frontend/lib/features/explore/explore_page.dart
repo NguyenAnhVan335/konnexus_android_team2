@@ -12,6 +12,7 @@ import '../../widgets/feedback.dart';
 import '../../widgets/konexus_app_bar.dart';
 import '../../widgets/post_card.dart';
 import '../../widgets/reaction_picker.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/state_views.dart';
 import '../../utils/share_utils.dart';
 
@@ -90,6 +91,7 @@ class _ExplorePageState extends State<ExplorePage> {
         onAvatarTap: () => Navigator.of(context).pushNamed(AppRoutes.profile),
       ),
       body: RefreshIndicator(
+        color: Theme.of(context).colorScheme.primary,
         onRefresh: trending.refresh,
         child: ListenableBuilder(
           listenable: Listenable.merge(<Listenable>[trending, directory]),
@@ -126,7 +128,11 @@ class _ExplorePageState extends State<ExplorePage> {
                 ),
                 const SizedBox(height: 14),
                 if (trending.isLoading && trending.isEmpty)
-                  const LoadingView(message: 'Đang tải bài viết nổi bật...')
+                  const SkeletonList(
+                    kind: SkeletonKind.post,
+                    count: 2,
+                    padding: EdgeInsets.zero,
+                  )
                 else if (trending.error != null && trending.isEmpty)
                   ErrorView(message: trending.error!, onRetry: trending.refresh)
                 else if (trending.isEmpty)

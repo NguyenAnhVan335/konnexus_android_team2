@@ -17,6 +17,7 @@ class CommentTile extends StatelessWidget {
     this.onReply,
     this.onEdit,
     this.onDelete,
+    this.onReport,
   });
 
   final CommentModel comment;
@@ -26,6 +27,7 @@ class CommentTile extends StatelessWidget {
   final VoidCallback? onReply;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +58,9 @@ class CommentTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     color:
                         isDark ? AppColors.darkSurface : AppColors.surfaceMuted,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
+                    border:
+                        isDark ? Border.all(color: AppColors.darkBorder) : null,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,7 +76,7 @@ class CommentTile extends StatelessWidget {
                                   fontSize: 12.5, fontWeight: FontWeight.w700),
                             ),
                           ),
-                          if (isOwn)
+                          if (isOwn || onReport != null)
                             PopupMenuButton<String>(
                               tooltip: 'Tuỳ chọn',
                               icon: Icon(Icons.more_horiz,
@@ -83,6 +87,8 @@ class CommentTile extends StatelessWidget {
                                   onEdit?.call();
                                 } else if (value == 'delete') {
                                   onDelete?.call();
+                                } else if (value == 'report') {
+                                  onReport?.call();
                                 }
                               },
                               itemBuilder: (BuildContext context) =>
@@ -96,6 +102,11 @@ class CommentTile extends StatelessWidget {
                                   const PopupMenuItem<String>(
                                     value: 'delete',
                                     child: Text('Xoá bình luận'),
+                                  ),
+                                if (onReport != null)
+                                  const PopupMenuItem<String>(
+                                    value: 'report',
+                                    child: Text('Báo cáo bình luận'),
                                   ),
                               ],
                             ),

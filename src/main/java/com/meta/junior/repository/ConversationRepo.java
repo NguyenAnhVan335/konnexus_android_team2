@@ -1,6 +1,5 @@
 package com.meta.junior.repository;
 
-import com.meta.junior.dto.chat.conversation.UpdateConvDTO;
 import com.meta.junior.entity.Conversation;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -37,7 +36,7 @@ public class ConversationRepo implements PanacheRepositoryBase<Conversation, UUI
                 .getResultList();
     }
 
-    public long updateConv(UUID conversationId, UpdateConvDTO dto) {
-        return update("title = ?1, avatar_url = ?2 WHERE id = ?3", dto.title, dto.avatar_url, conversationId);
+    public long updateConv(UUID conversationId, String title, String avatarUrl) {
+        return update("title = ?1, avatar_url = ?2 WHERE id = ?3", title, avatarUrl, conversationId);
     }
 }

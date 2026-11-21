@@ -33,9 +33,8 @@ class ActivityItem {
       preview: asString(json['target_preview']) ??
           asString(json['targetPreview']) ??
           '',
-      createdAt:
-          parseApiDate(json['created_at'] ?? json['createdAt']) ??
-              DateTime.now(),
+      createdAt: parseApiDate(json['created_at'] ?? json['createdAt']) ??
+          DateTime.now(),
       targetId: asString(json['target_id'] ?? json['targetId']),
     );
   }

@@ -34,11 +34,17 @@ class UserService {
 
   /// Cập nhật hồ sơ cơ bản. Mật khẩu được đổi qua [changePassword] để tránh
   /// vô tình ghi đè khi người dùng chỉ sửa tên/email/avatar.
+  /// Backend đã có cột `note`/`birthday`/`address`/`gender` nên các trường này
+  /// được lưu thật (gửi `null` để xoá giá trị).
   Future<void> updateProfile({
     required String userId,
     required String username,
     required String email,
     String? avatarUrl,
+    String? note,
+    DateTime? birthday,
+    String? address,
+    String? gender,
   }) async {
     await _api.put(
       '/api/users/$userId',
@@ -46,8 +52,23 @@ class UserService {
         'username': username.trim(),
         'email': email.trim(),
         'avatar_url': avatarUrl,
+        'note': note?.trim(),
+        // Backend dùng LocalDate nên chỉ gửi phần ngày (yyyy-MM-dd).
+        'birthday': _isoDateOnly(birthday),
+        'address': address?.trim(),
+        'gender': gender,
       },
     );
+  }
+
+  /// Định dạng `yyyy-MM-dd` cho cột `birthday` (LocalDate của backend).
+  String? _isoDateOnly(DateTime? value) {
+    if (value == null) {
+      return null;
+    }
+    final String month = value.month.toString().padLeft(2, '0');
+    final String day = value.day.toString().padLeft(2, '0');
+    return '${value.year.toString().padLeft(4, '0')}-$month-$day';
   }
 
   /// Đổi mật khẩu: backend yêu cầu đúng mật khẩu hiện tại.

@@ -115,6 +115,31 @@ class PostService {
     await _api.delete('/api/v1/posts/$id');
   }
 
+  /// Lưu/bỏ lưu bài viết (`POST`/`DELETE /api/v1/posts/{id}/bookmark`).
+  Future<void> setBookmark(String id, {required bool bookmarked}) async {
+    if (bookmarked) {
+      await _api.post(
+        '/api/v1/posts/$id/bookmark',
+        body: <String, dynamic>{},
+      );
+    } else {
+      await _api.delete('/api/v1/posts/$id/bookmark');
+    }
+  }
+
+  /// Danh sách bài viết đã lưu (backend đã lọc bài xóa/không còn quyền xem).
+  Future<PageData<PostModel>> fetchBookmarks({
+    int page = 0,
+    int size = ApiConfig.pageSize,
+  }) async {
+    final dynamic response = await _api.get(
+      '/api/v1/posts/bookmarks',
+      query: <String, String>{'page': '$page', 'size': '$size'},
+    );
+    return PageData<PostModel>.fromJson(
+        ApiClient.unwrap(response), PostModel.fromJson);
+  }
+
   List<Map<String, dynamic>> _mediaPayload(List<PostMedia> media) {
     final List<Map<String, dynamic>> payload = <Map<String, dynamic>>[];
     for (int index = 0; index < media.length; index++) {

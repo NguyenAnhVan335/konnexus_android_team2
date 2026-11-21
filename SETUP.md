@@ -414,6 +414,11 @@ Copy file `app-debug.apk` vào điện thoại → mở bằng trình quản lý
 
 - Test dùng H2 in-memory (`src/test/resources/application.properties`), không cần PostgreSQL.
 - Build jar: `.\mvnw.cmd package -DskipTests`
+- Test tích hợp luồng chính: `src/test/java/com/meta/junior/MainFlowIntegrationTest.java`
+  (đăng ký → xác thực email → đăng nhập → đăng bài → bình luận → reaction →
+  kết bạn → chat 1-1 → unread → báo cáo → admin gỡ bài).
+- CI (`.github/workflows/ci.yml`) chạy `./mvnw -q test` khi push/PR vào `main`/`vanna`;
+  quy trình đóng gói xem [RELEASE.md](RELEASE.md).
 
 ### Frontend
 
@@ -427,6 +432,10 @@ dart format --output=none --set-exit-if-changed lib test
 
 - `test/api_client_test.dart`: xử lý 401, gắn header, query, chuẩn hoá lỗi mạng.
 - `test/models_test.dart`: parser model, validator, formatter.
+- `test/messages_widgets_test.dart`: `ChatThreadTile` (chưa đọc/online/rỗng) và
+  `MessageBubble` (tin mình/người khác/ảnh/hệ thống).
+- `test/create_group_page_test.dart`: `CreateGroupPage` chỉ hiện bạn bè đã chấp nhận
+  (dùng `MockClient` của `package:http/testing.dart`, không gọi mạng thật).
 
 ### Kiểm tra nhanh backend đang sống
 
@@ -453,7 +462,8 @@ Kỳ vọng: `HTTP/1.1 200` + JSON `{"token":"eyJ..."}`.
 | `Unrecognized configuration key ...` | Cảnh báo cấu hình | Chỉ là warning, không chặn chạy |
 | Ứng dụng báo `403` khi đăng nhập | Tài khoản chưa xác thực email | Mở link `[EmailVerification]` trong log backend |
 | `401` khi gọi API bằng curl | Thiếu header/token hết hạn | Thêm `Authorization: Bearer <token>`, đăng nhập lại |
-| Chatbot không trả lời | Thiếu `GROQ_API_KEY`, bot bị tắt, hoặc model đã bị Groq gỡ | Kiểm tra key; bật bot ở trang quản trị; đặt `GROQ_MODEL=openai/gpt-oss-120b` (model cũ `llama-3.3-70b-versatile` đã bị gỡ) |
+| Chatbot không trả lời | Thiếu `GROQ_API_KEY`, bot bị tắt, hoặc model đã bị Groq gỡ | Gọi `GET /api/admin/bot/health` (token ADMIN) để xem lý do; bật bot ở trang quản trị; đặt `GROQ_MODEL=openai/gpt-oss-120b` (model cũ `llama-3.3-70b-versatile` đã bị gỡ) |
+| 404 khi mở màn Admin | Backend đang chạy jar bản cũ, chưa có `/api/admin/*` mới | Build lại jar, tắt hẳn tiến trình Java cũ rồi chạy lại; kiểm tra `/q/openapi` |
 | Upload trả lỗi 500/401 | `CLOUDINARY_URL` sai | Copy lại đúng chuỗi `cloudinary://key:secret@cloud_name` |
 | Upload file lớn thất bại | Vượt giới hạn Cloudinary free | Nén ảnh/video hoặc nâng gói Cloudinary |
 
@@ -494,7 +504,8 @@ flutter pub get
 | 1. PostgreSQL | `psql -U konnexus -d konnexus_db -c "SELECT 1;"` | `1` |
 | 2. Backend | `curl.exe http://localhost:8080/api/users` | JSON lỗi 401 (nghĩa là server đã chạy) |
 | 3. Điện thoại → máy tính | mở trình duyệt điện thoại: `http://<IP-LAN>:8080/api/users` | Trả JSON 401 (không phải *site can't be reached*) |
-| 4. App | đăng nhập | Vào được bảng tin |
+| 4. OpenAPI | `curl.exe http://localhost:8080/q/openapi` | JSON có đủ endpoint mới (dùng để phát hiện jar cũ) |
+| 5. App | đăng nhập | Vào được bảng tin |
 
 ---
 
