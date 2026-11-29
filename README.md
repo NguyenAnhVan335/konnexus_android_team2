@@ -29,7 +29,6 @@ gồm hai phần nằm trong cùng repository:
 > `ChangeNotifier` + `ListenableBuilder`, service locator là `AppScope` (InheritedWidget).
 
 - Repository: <https://github.com/NguyenAnhVan335/konnexus_android_team2>
-- Nhánh phát triển chính: **`vanna`**
 - Hướng dẫn cài đặt chi tiết từng bước: **[SETUP.md](SETUP.md)**
 
 ---
