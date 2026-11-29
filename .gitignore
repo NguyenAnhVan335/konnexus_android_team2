@@ -41,13 +41,11 @@ nb-configuration.xml
 
 # Ghi chú nội bộ chứa lệnh/biến môi trường (không commit).
 docs/note.txt
-
 # Plugin directory
 /.quarkus/cli/plugins/
 # TLS Certificates
 .certs/
 #
-docs/
 
 # Logs
 *.log
