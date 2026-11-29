@@ -2,6 +2,7 @@ package com.meta.junior.service.impl;
 
 import com.meta.junior.common.ActivityType;
 import com.meta.junior.common.NortificationType;
+import com.meta.junior.common.SystemRole;
 import com.meta.junior.dto.PageResponseDTO;
 import com.meta.junior.dto.social_media.hashtag.interaction.CommentResponseDTO;
 import com.meta.junior.dto.social_media.hashtag.interaction.CreateCommentRequestDTO;
@@ -153,14 +154,27 @@ public class PostInteractionServiceImpl implements PostInteractionService {
         PostComment comment = commentRepo.findActiveById(commentId)
                 .orElseThrow(() -> new NotFoundException("Bình luận không tồn tại hoặc đã bị xóa"));
 
+        User actor = userRepo.findByIdOptional(currentUserId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng"));
+
         boolean isAuthor = comment.getAuthor().getId().equals(currentUserId);
         boolean isPostOwner = comment.getPost().getAuthor().getId().equals(currentUserId);
+        // Quản trị viên hệ thống được gỡ bình luận của người khác (kiểm duyệt).
+        boolean isAdmin = actor.getRole() == SystemRole.ADMIN;
 
-        if (!isAuthor && !isPostOwner) {
+        if (!isAuthor && !isPostOwner && !isAdmin) {
             throw new ForbiddenException("Bạn không có quyền xóa bình luận này");
         }
 
+        // Bật cờ xóa mềm để bình luận biến mất khỏi danh sách (PostCommentRepo
+        // chỉ trả các bình luận có isDeleted = false) và thay nội dung để không
+        // còn hiển thị nội dung vi phạm ở những nơi đã cache.
+        comment.setDeleted(true);
         comment.setContent("Bình luận đã bị xóa.");
+
+        // Giữ số đếm bình luận của bài viết khớp với dữ liệu thực tế.
+        Post post = comment.getPost();
+        post.setComment_count(Math.max(0, post.getComment_count() - 1));
     }
 
     @Override

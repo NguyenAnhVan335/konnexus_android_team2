@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
 /// Thanh điều hướng dưới cùng (Material 3 NavigationBar):
-/// Home / Khám phá / Tin nhắn / Bạn bè / Cá nhân.
+/// Trang chủ / Khám phá / Tin nhắn / Bạn bè / Cá nhân.
 class KonexusBottomNav extends StatelessWidget {
   const KonexusBottomNav({
     super.key,
@@ -19,7 +19,11 @@ class KonexusBottomNav extends StatelessWidget {
   final Map<int, int> badges;
 
   static const List<_NavItem> _items = <_NavItem>[
-    _NavItem(label: 'Home', icon: Icons.home_outlined, activeIcon: Icons.home),
+    _NavItem(
+      label: 'Trang chủ',
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home,
+    ),
     _NavItem(
       label: 'Khám phá',
       icon: Icons.explore_outlined,

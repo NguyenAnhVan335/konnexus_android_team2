@@ -187,11 +187,15 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _deletePost(ProfileController controller, PostModel post) async {
+    final bool isOwner = post.author.id == AppScope.of(context).session.userId;
     final bool confirmed = await showConfirmDialog(
       context,
-      title: 'Xoá bài viết',
-      message: 'Bài viết sẽ bị xoá mềm trên máy chủ. Bạn chắc chắn?',
-      confirmLabel: 'Xoá',
+      title: isOwner ? 'Xoá bài viết' : 'Gỡ bài viết',
+      message: isOwner
+          ? 'Bài viết sẽ bị xoá mềm trên máy chủ. Bạn chắc chắn?'
+          : 'Bài viết của "${post.author.displayName}" sẽ bị gỡ khỏi hệ thống '
+              'và tác giả sẽ nhận thông báo. Bạn chắc chắn?',
+      confirmLabel: isOwner ? 'Xoá' : 'Gỡ bài',
       isDestructive: true,
     );
     if (!confirmed || !mounted) {
@@ -200,7 +204,8 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       await controller.deletePost(post.id);
       if (mounted) {
-        showAppSnackBar(context, 'Đã xoá bài viết');
+        showAppSnackBar(
+            context, isOwner ? 'Đã xoá bài viết' : 'Đã gỡ bài viết');
       }
     } on ApiException catch (error) {
       if (mounted) {
@@ -300,6 +305,8 @@ class _ProfilePageState extends State<ProfilePage> {
       return const Scaffold(body: LoadingView());
     }
     final bool isOwn = controller.isOwnProfile;
+    // Quản trị viên được gỡ bài của người khác (backend ghi audit + báo tác giả).
+    final bool canModerate = isOwn || AppScope.of(context).session.isAdmin;
     final PreferredSizeWidget appBar = isOwn
         ? const KonexusAppBar(showAvatar: false)
         : const AppPageHeader(title: 'Trang cá nhân');
@@ -417,8 +424,9 @@ class _ProfilePageState extends State<ProfilePage> {
                         onComment: () => _openDetail(post),
                         onShare: () => _sharePost(post),
                         onEdit: isOwn ? () => _openComposer(post) : null,
-                        onDelete:
-                            isOwn ? () => _deletePost(controller, post) : null,
+                        onDelete: canModerate
+                            ? () => _deletePost(controller, post)
+                            : null,
                       ),
                   if (controller.posts.isLoading &&
                       controller.posts.items.isNotEmpty)

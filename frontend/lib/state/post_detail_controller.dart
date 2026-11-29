@@ -130,6 +130,17 @@ class PostDetailController extends AppChangeNotifier {
   bool isCommentOwner(CommentModel comment) =>
       comment.author?.id == _session.userId;
 
+  /// Người dùng hiện tại là tác giả bài viết.
+  bool get isPostOwner => _post?.author.id == _session.userId;
+
+  /// Được gỡ bài viết: tác giả hoặc quản trị viên hệ thống (kiểm duyệt).
+  bool get canModeratePost => isPostOwner || _session.isAdmin;
+
+  /// Được xoá bình luận: tác giả bình luận, chủ bài viết hoặc admin.
+  /// Khớp với điều kiện kiểm tra ở backend (`PostInteractionServiceImpl`).
+  bool canDeleteComment(CommentModel comment) =>
+      isCommentOwner(comment) || isPostOwner || _session.isAdmin;
+
   Future<void> editComment(String commentId, String content) async {
     final String text = content.trim();
     if (text.isEmpty) {

@@ -391,16 +391,7 @@ Sau khi sửa **frontend**: build lại APK hoặc dùng `flutter run` (hot relo
 
 ---
 
-## 12. Quy ước đóng góp
 
-- Nhánh: `main` (ổn định) ← `vanna` (phát triển) ← nhánh tính năng `feat/<ten>`.
-- Commit theo dạng: `feat(chat): ...`, `fix(post): ...`, `docs: ...`.
-- Code style:
-  - **Dart**: 2 space, `flutter analyze` phải sạch, comment/chuỗi UI tiếng Việt.
-  - **Java**: constructor/field injection, `@Transactional` ở tầng service, DTO đặt trong `dto/`.
-- Không commit khóa bí mật thật (`GROQ_API_KEY`, `CLOUDINARY_URL`, mật khẩu DB) — dùng biến môi trường.
-
----
 
 <div align="center">
 

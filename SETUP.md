@@ -1,6 +1,6 @@
 # Hướng dẫn cài đặt & chạy Konnexus
 
-> Tài liệu dành cho thành viên mới (hoặc giảng viên chấm bài) muốn dựng lại toàn bộ
+> Tài liệu dành cho người muốn dựng lại toàn bộ
 > hệ thống **Konnexus** từ đầu trên Windows. Các lệnh macOS/Linux được ghi chú riêng.
 >
 > Thời gian dựng lần đầu: **20–40 phút** (chưa tính thời gian Gradle tải NDK/Platform).

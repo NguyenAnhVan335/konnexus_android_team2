@@ -21,7 +21,9 @@ import com.meta.junior.repository.PostRepo;
 import com.meta.junior.repository.UserRepo;
 import com.meta.junior.service.ActivityLogService;
 import com.meta.junior.service.HashtagService;
+import com.meta.junior.service.NotificationService;
 import com.meta.junior.service.PostService;
+import com.meta.junior.service.admin.AdminAuditService;
 import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.panache.common.Page;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -58,6 +60,12 @@ public class PostServiceImpl implements PostService {
 
     @Inject
     ActivityLogService activityLogService;
+
+    @Inject
+    NotificationService notificationService;
+
+    @Inject
+    AdminAuditService adminAuditService;
 
     @Override
     @Transactional
@@ -264,6 +272,17 @@ public class PostServiceImpl implements PostService {
 
         // Giảm usage_count và gỡ liên kết hashtag
         hashtagService.removePostHashtags(post.getId());
+
+        // Khi quản trị viên gỡ bài của người khác (kể cả gọi qua API người dùng),
+        // gửi thông báo SYSTEM cho tác giả và ghi nhật ký để truy vết.
+        if (isAdmin && !isAuthor) {
+            User author = post.getAuthor();
+            notificationService.notifySystem(author.getId(), currentUserId,
+                    "Bài viết của bạn đã bị gỡ do vi phạm quy định cộng đồng.",
+                    post.getId(), null);
+            adminAuditService.log(currentUserId, "DELETE_POST", "POST", post.getId().toString(),
+                    "Quản trị viên gỡ bài viết của " + author.getUsername());
+        }
     }
 
     @Override

@@ -242,8 +242,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
             parentAuthorName: _parentAuthorName(comment),
             onReact: () => _reactToComment(comment),
             onReply: () => _beginReply(comment),
-            onEdit: () => _editComment(comment),
-            onDelete: () => _deleteComment(comment),
+            // Chỉ tác giả bình luận mới được sửa; xoá cho tác giả bình luận,
+            // chủ bài viết hoặc quản trị viên (backend kiểm tra lại quyền).
+            onEdit: controller.isCommentOwner(comment)
+                ? () => _editComment(comment)
+                : null,
+            onDelete: controller.canDeleteComment(comment)
+                ? () => _deleteComment(comment)
+                : null,
             onReport: controller.isCommentOwner(comment)
                 ? null
                 : () => _reportComment(comment),
@@ -356,7 +362,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           onComment: () => _commentFocus.requestFocus(),
                           onShare: () => _sharePost(post),
                           onEdit: controller.isOwner ? () => _edit(post) : null,
-                          onDelete: controller.isOwner ? _delete : null,
+                          onDelete: controller.canModeratePost ? _delete : null,
                         ),
                         const SizedBox(height: 16),
                         SectionHeading(

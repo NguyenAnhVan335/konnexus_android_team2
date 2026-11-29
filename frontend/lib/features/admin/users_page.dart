@@ -294,7 +294,7 @@ class _UsersPageState extends State<UsersPage> {
                       children: <Widget>[
                         SizedBox(width: 200, child: _buildRoleFilter()),
                         SizedBox(width: 200, child: _buildStatusFilter()),
-                        SizedBox(width: 200, child: _buildSortFilter()),
+                        SizedBox(width: 220, child: _buildSortFilter()),
                       ],
                     ),
                   ],
@@ -345,6 +345,9 @@ class _UsersPageState extends State<UsersPage> {
   Widget _buildSortFilter() {
     return DropdownButtonFormField<String>(
       initialValue: _sort,
+      // Co giãn theo bề rộng ô: nhãn dài "Hoạt động gần nhất" không còn đẩy
+      // hàng bên trong vượt quá khung (RenderFlex overflowed).
+      isExpanded: true,
       decoration: const InputDecoration(
         labelText: 'Sắp xếp',
         isDense: true,

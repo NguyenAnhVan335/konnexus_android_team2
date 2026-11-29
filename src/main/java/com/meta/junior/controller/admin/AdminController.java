@@ -320,6 +320,7 @@ public class AdminController {
     /** Khôi phục bài viết đã xóa mềm và ghi audit. */
     @POST
     @Path("/posts/{id}/restore")
+    @Consumes(MediaType.WILDCARD)
     public Response restorePostByAdmin(@PathParam("id") UUID postId) {
         return Response.ok(ApiResponse.success("Đã khôi phục bài viết",
                 adminPostService.restore(currentAdminId(), postId))).build();

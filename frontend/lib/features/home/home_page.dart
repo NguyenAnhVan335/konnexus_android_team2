@@ -127,12 +127,16 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _delete(PostModel post) async {
+    final SessionController session = AppScope.of(context).session;
+    final bool isOwner = post.author.id == session.userId;
     final bool confirmed = await showConfirmDialog(
       context,
-      title: 'Xoá bài viết',
-      message:
-          'Bài viết sẽ bị xoá mềm trên máy chủ và không còn hiển thị. Bạn chắc chắn?',
-      confirmLabel: 'Xoá',
+      title: isOwner ? 'Xoá bài viết' : 'Gỡ bài viết',
+      message: isOwner
+          ? 'Bài viết sẽ bị xoá mềm trên máy chủ và không còn hiển thị. Bạn chắc chắn?'
+          : 'Bài viết của "${post.author.displayName}" sẽ bị gỡ khỏi hệ thống và '
+              'tác giả sẽ nhận thông báo. Bạn chắc chắn?',
+      confirmLabel: isOwner ? 'Xoá' : 'Gỡ bài',
       isDestructive: true,
     );
     if (!confirmed || !mounted) {
@@ -141,7 +145,8 @@ class _HomePageState extends State<HomePage> {
     try {
       await _feed?.deletePost(post.id);
       if (mounted) {
-        showAppSnackBar(context, 'Đã xoá bài viết');
+        showAppSnackBar(
+            context, isOwner ? 'Đã xoá bài viết' : 'Đã gỡ bài viết');
       }
     } on ApiException catch (error) {
       if (mounted) {
@@ -236,6 +241,8 @@ class _HomePageState extends State<HomePage> {
     final services = AppScope.of(context);
     final UserModel? author = services.usersDirectory.find(post.author.id);
     final bool isOwner = post.author.id == services.session.userId;
+    // Quản trị viên được gỡ bài của người khác (backend ghi audit + báo tác giả).
+    final bool canDelete = isOwner || services.session.isAdmin;
     return PostCard(
       post: post,
       authorName: author?.displayName ?? post.author.displayName,
@@ -249,7 +256,7 @@ class _HomePageState extends State<HomePage> {
       onComment: () => _openDetail(post),
       onShare: () => _share(post),
       onEdit: isOwner ? () => _openComposer(post) : null,
-      onDelete: isOwner ? () => _delete(post) : null,
+      onDelete: canDelete ? () => _delete(post) : null,
     );
   }
 }

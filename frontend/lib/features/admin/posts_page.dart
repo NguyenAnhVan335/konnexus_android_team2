@@ -117,6 +117,16 @@ class _AdminPostsPageState extends State<AdminPostsPage> {
   }
 
   Future<void> _openDetail(AdminPost post) async {
+    // Bài đã gỡ không còn trong API chi tiết của người dùng
+    // (GET /api/v1/posts/{id} lọc isDeleted = false) nên tránh mở trang lỗi.
+    if (post.isDeleted) {
+      showAppSnackBar(
+        context,
+        'Bài viết đã bị gỡ nên không mở được chi tiết. '
+        'Dùng "Khôi phục" nếu cần xem lại nội dung.',
+      );
+      return;
+    }
     await Navigator.of(context).pushNamed(
       AppRoutes.postDetail,
       arguments: PostDetailArgs(postId: post.id),
@@ -141,7 +151,7 @@ class _AdminPostsPageState extends State<AdminPostsPage> {
     }
     showAppSnackBar(
       context,
-      error ?? 'Đã gỡ bài viết',
+      error ?? 'Đã gỡ bài viết. Bài bị gỡ vẫn hiển thị ở bộ lọc "Đã gỡ".',
       isError: error != null,
     );
   }

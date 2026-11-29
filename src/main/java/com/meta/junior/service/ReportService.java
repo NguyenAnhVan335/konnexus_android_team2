@@ -68,6 +68,9 @@ public class ReportService {
     NotificationService notificationService;
 
     @Inject
+    HashtagService hashtagService;
+
+    @Inject
     AdminAuditService adminAuditService;
 
     @Inject
@@ -198,6 +201,8 @@ public class ReportService {
                         .orElseThrow(() -> new ApiException(404, "Bài viết bị báo cáo không tồn tại"));
                 if (!post.is_deleted()) {
                     post.set_deleted(true);
+                    // Đồng bộ với xóa mềm ở AdminPostService: gỡ liên kết hashtag.
+                    hashtagService.removePostHashtags(post.getId());
                     User author = post.getAuthor();
                     if (author != null) {
                         notificationService.notifySystem(author.getId(), adminId,
@@ -212,6 +217,11 @@ public class ReportService {
                 if (!comment.isDeleted()) {
                     comment.setDeleted(true);
                     comment.setContent("Bình luận đã bị xóa do vi phạm quy định.");
+                    // Giữ số đếm bình luận của bài viết khớp dữ liệu thực tế.
+                    Post parentPost = comment.getPost();
+                    if (parentPost != null) {
+                        parentPost.setComment_count(Math.max(0, parentPost.getComment_count() - 1));
+                    }
                     User author = comment.getAuthor();
                     if (author != null) {
                         UUID postId = comment.getPost() == null ? null : comment.getPost().getId();
